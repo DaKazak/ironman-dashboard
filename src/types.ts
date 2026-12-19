@@ -4,7 +4,7 @@ export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TodoCategory = 'race_logistics' | 'gear' | 'training' | 'nutrition' | 'recovery';
 export type BenchmarkType = 'swim_400m' | 'run_5k' | 'bike_40k';
 export type ViewMode = 'mine' | 'partner' | 'h2h';
-export type TabId = 'overview' | 'workouts' | 'nutrition' | 'recovery' | 'todos' | 'achievements' | 'settings';
+export type TabId = 'overview' | 'workouts' | 'nutrition' | 'recovery' | 'head-to-head' | 'todos' | 'achievements' | 'settings';
 
 export interface Profile {
   id: string;

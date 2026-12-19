@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import {
   Activity,
@@ -36,6 +37,8 @@ import { AuthScreen } from './components/AuthScreen';
 import { CountdownBanner } from './components/CountdownBanner';
 import { OnboardingModal } from './components/OnboardingModal';
 import { OverviewTab } from './components/OverviewTab';
+import { HeadToHeadTab } from './components/HeadToHeadTab';
+import { PageHeader } from './components/PageHeader';
 import { WorkoutsTab } from './components/WorkoutsTab';
 import { NutritionTab } from './components/NutritionTab';
 import { RecoveryTab } from './components/RecoveryTab';
@@ -43,11 +46,23 @@ import { TodosTab } from './components/TodosTab';
 import { AchievementsTab } from './components/AchievementsTab';
 import { SettingsTab } from './components/SettingsTab';
 
+export const PAGE_TITLES: Record<TabId, { title: string; subtitle: string }> = {
+  overview: { title: 'Overview', subtitle: 'Race readiness, scores & weekly training status at a glance' },
+  workouts: { title: 'Workouts', subtitle: 'Log sessions, weekly volume (km + hours), Costa Navarino climb & HR zones' },
+  nutrition: { title: 'Nutrition & Gut Training', subtitle: 'Daily diet plan, supplements, meal log & long-session gut training' },
+  recovery: { title: 'Recovery & Health', subtitle: 'Morning check-in, resting HR, weekly weight & training strain' },
+  'head-to-head': { title: 'Head-to-Head & Benchmarks', subtitle: 'Weekly & monthly side-by-side comparison and monthly control tests' },
+  todos: { title: 'Prep Checklist', subtitle: 'Personal & shared prep tasks for Ironman 70.3 Greece' },
+  achievements: { title: 'Achievements & Badges', subtitle: 'Auto-unlocking milestones on the road to race day' },
+  settings: { title: 'Goals, HR Zones & Sync', subtitle: 'Profile, body metrics, macros, HR zones, goals & Garmin sync' },
+};
+
 const TABS: { id: TabId; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: LayoutDashboard },
   { id: 'workouts', label: 'Workouts', shortLabel: 'Train', icon: Activity },
   { id: 'nutrition', label: 'Nutrition', shortLabel: 'Diet', icon: Utensils },
   { id: 'recovery', label: 'Recovery', shortLabel: 'Health', icon: HeartPulse },
+  { id: 'head-to-head', label: 'Head-to-Head', shortLabel: 'H2H', icon: Users },
   { id: 'todos', label: 'Prep List', shortLabel: 'Prep', icon: CheckSquare },
   { id: 'achievements', label: 'Badges', shortLabel: 'Badges', icon: Award },
   { id: 'settings', label: 'Goals & Sync', shortLabel: 'Goals', icon: Settings },
@@ -69,7 +84,16 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeId = location.pathname.replace(/^\//, '') as TabId;
+  const activeTab: TabId = TABS.some((x) => x.id === routeId) ? routeId : 'overview';
+  const setActiveTab = (id: TabId) => navigate(`/${id}`);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.title = `${PAGE_TITLES[activeTab].title} · Ironman 70.3 Greece`;
+  }, [activeTab]);
   const [viewMode, setViewMode] = useState<ViewMode>('mine');
   const [workoutModalSignal, setWorkoutModalSignal] = useState(0);
 
@@ -477,9 +501,12 @@ export default function App() {
           <div className="flex items-center rounded-2xl bg-slate-900/90 p-1 border border-slate-800 text-xs">
             <button
               type="button"
-              onClick={() => setViewMode('mine')}
+              onClick={() => {
+                setViewMode('mine');
+                if (activeTab === 'head-to-head') setActiveTab('overview');
+              }}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                viewMode === 'mine' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
+                viewMode === 'mine' && activeTab !== 'head-to-head' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               <User className="w-3.5 h-3.5" />
@@ -489,9 +516,12 @@ export default function App() {
             <button
               type="button"
               disabled={!partnerProfile}
-              onClick={() => setViewMode('partner')}
+              onClick={() => {
+                setViewMode('partner');
+                if (activeTab === 'head-to-head') setActiveTab('overview');
+              }}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-40 cursor-pointer ${
-                viewMode === 'partner'
+                viewMode === 'partner' && activeTab !== 'head-to-head'
                   ? 'bg-amber-400 text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -506,11 +536,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                setViewMode('h2h');
-                setActiveTab('overview');
+                setActiveTab('head-to-head');
               }}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                viewMode === 'h2h'
+                activeTab === 'head-to-head'
                   ? 'bg-emerald-400 text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -547,21 +576,21 @@ export default function App() {
           <div className="max-w-6xl mx-auto px-6 flex items-center gap-1 py-2 overflow-x-auto">
             {TABS.map((t) => {
               const Icon = t.icon;
-              const active = activeTab === t.id;
               return (
-                <button
+                <NavLink
                   key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
-                  }`}
+                  to={`/${t.id}`}
+                  className={({ isActive }) =>
+                    `px-3.5 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                    }`
+                  }
                 >
                   <Icon className="w-4 h-4" />
                   {t.label}
-                </button>
+                </NavLink>
               );
             })}
           </div>
@@ -579,7 +608,11 @@ export default function App() {
           }}
         />
 
-        {activeTab === 'overview' && (
+        <PageHeader title={PAGE_TITLES[activeTab].title} subtitle={PAGE_TITLES[activeTab].subtitle} badge={viewMode === 'partner' && partnerProfile && activeTab !== 'head-to-head' && activeTab !== 'settings' ? `Viewing ${partnerProfile.display_name}` : undefined} />
+
+        <Routes>
+        <Route path="/" element={<Navigate to="/overview" replace />} />
+        <Route path="/overview" element={(
           <OverviewTab
             viewMode={viewMode}
             myProfile={myProfile}
@@ -589,12 +622,6 @@ export default function App() {
             allTodos={todos}
             allSupplements={supplements}
             allRecovery={recovery}
-            allBenchmarks={benchmarks}
-            onToggleSupplement={handleToggleSupplement}
-            onSetDietAdherent={handleSetDietAdherent}
-            onSaveRecovery={handleSaveRecovery}
-            onAddBenchmark={handleAddBenchmark}
-            onDeleteBenchmark={handleDeleteBenchmark}
             onQuickAddWorkout={() => {
               setViewMode('mine');
               setActiveTab('workouts');
@@ -605,9 +632,8 @@ export default function App() {
               setActiveTab('nutrition');
             }}
           />
-        )}
-
-        {activeTab === 'workouts' && (
+        )} />
+        <Route path="/workouts" element={(
           <WorkoutsTab
             profile={activeProfile}
             myProfile={myProfile}
@@ -622,9 +648,8 @@ export default function App() {
             onDeleteBenchmark={handleDeleteBenchmark}
             onGoToNutrition={() => setActiveTab('nutrition')}
           />
-        )}
-
-        {activeTab === 'nutrition' && (
+        )} />
+        <Route path="/nutrition" element={(
           <NutritionTab
             profile={activeProfile}
             meals={meals.filter((m) => m.user_id === activeProfile.id)}
@@ -638,9 +663,8 @@ export default function App() {
             onAddGutLog={handleAddGutLog}
             onDeleteGutLog={handleDeleteGutLog}
           />
-        )}
-
-        {activeTab === 'recovery' && (
+        )} />
+        <Route path="/recovery" element={(
           <RecoveryTab
             profile={activeProfile}
             logs={recovery.filter((r) => r.user_id === activeProfile.id)}
@@ -648,9 +672,20 @@ export default function App() {
             isOwnView={isOwnView}
             onSaveRecovery={handleSaveRecovery}
           />
-        )}
-
-        {activeTab === 'todos' && (
+        )} />
+        <Route path="/head-to-head" element={(
+          <HeadToHeadTab
+            myProfile={myProfile}
+            partnerProfile={partnerProfile}
+            allWorkouts={workouts}
+            allMeals={meals}
+            allTodos={todos}
+            allBenchmarks={benchmarks}
+            onAddBenchmark={handleAddBenchmark}
+            onDeleteBenchmark={handleDeleteBenchmark}
+          />
+        )} />
+        <Route path="/todos" element={(
           <TodosTab
             myProfile={myProfile}
             activeProfile={activeProfile}
@@ -659,43 +694,43 @@ export default function App() {
             onToggleTodo={handleToggleTodo}
             onDeleteTodo={handleDeleteTodo}
           />
-        )}
-
-        {activeTab === 'achievements' && (
+        )} />
+        <Route path="/achievements" element={(
           <AchievementsTab
             profile={activeProfile}
             workouts={workouts.filter((w) => w.user_id === activeProfile.id)}
             meals={meals.filter((m) => m.user_id === activeProfile.id)}
             todos={todos}
           />
-        )}
-
-        {activeTab === 'settings' && (
+        )} />
+        <Route path="/settings" element={(
           <SettingsTab
             profile={myProfile}
             onUpdateProfile={handleUpdateProfile}
             onImportGarminWorkout={handleAddWorkout}
           />
-        )}
+        )} />
+        <Route path="*" element={<Navigate to="/overview" replace />} />
+        </Routes>
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B0B0D]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-7">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B0B0D]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-8">
         {TABS.map((t) => {
           const Icon = t.icon;
-          const active = activeTab === t.id;
           return (
-            <button
+            <NavLink
               key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center py-1 rounded-xl text-[9px] font-semibold transition cursor-pointer ${
-                active ? 'text-sky-400' : 'text-slate-400'
-              }`}
+              to={`/${t.id}`}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center py-1 rounded-xl text-[9px] font-semibold transition cursor-pointer ${
+                  isActive ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+                }`
+              }
             >
               <Icon className="w-4 h-4 mb-0.5" />
               <span>{t.shortLabel}</span>
-            </button>
+            </NavLink>
           );
         })}
       </nav>
