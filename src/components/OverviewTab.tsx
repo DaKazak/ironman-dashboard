@@ -22,6 +22,7 @@ import {
   Award,
 } from 'lucide-react';
 import { displayAvatarColor } from '../lib/avatarColor';
+import { RaceReadinessPanel } from './RaceReadinessPanel';
 import { Meal, Profile, Todo, ViewMode, Workout } from '../types';
 import {
   calculateDailyScore,
@@ -397,6 +398,9 @@ export function OverviewTab({
           </div>
         </div>
       )}
+
+      {/* Race Readiness + Projected Finish vs Cut-off */}
+      <RaceReadinessPanel profile={activeProfile} workouts={userWorkouts} />
 
       {/* Daily & Weekly Scores */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

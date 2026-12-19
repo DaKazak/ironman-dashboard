@@ -3,7 +3,7 @@
 Shared triathlon preparation command center for two athletes preparing for **Ironman 70.3 Greece (October 2027)**.
 
 ## Features
-- **Live Race Countdown & Phased Plan**: Days/hours/minutes/seconds countdown to race day (default Oct 17, 2027, editable) with automatic Base → Build → Peak → Taper training phase guidance.
+- **Live Race Countdown & Phased Plan**: Days/hours/minutes/seconds countdown to race day (default Oct 31, 2027, editable) with automatic Base → Build → Peak → Taper training phase guidance.
 - **Multi-Athlete Cloud Sync (Supabase)**: Sign up / sign in with instant auth (`mailer_autoconfirm`), view **My Progress**, **Partner's Progress**, or **Head-to-Head** weekly comparisons.
 - **Swim / Bike / Run Goals & Workouts**: Weekly km & session targets, pace/speed auto-calculation, RPE, heart rate, elevation, and lifetime progress toward 70.3 race distances (1.9 km / 90 km / 21.1 km).
 - **Daily Meals & Fueling**: Macro tracking (calories, protein, carbs, fat), hydration (L), and fuel quality ratings (1–5).
