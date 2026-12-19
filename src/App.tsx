@@ -16,7 +16,9 @@ import {
 import { supabase } from './lib/supabase';
 import { IronmanBadge } from './components/IronmanBadge';
 import { buildDemoDataset, DEMO_DANIEL_ID } from './lib/demoData';
-import { Meal, Profile, TabId, Todo, TodoCategory, ViewMode, Workout } from './types';
+import { Meal, Profile, SupplementLog, TabId, Todo, TodoCategory, ViewMode, Workout } from './types';
+import { SupplementKey } from './components/SupplementTracker';
+import { formatDateISO } from './lib/trainingPlan';
 import { AuthScreen } from './components/AuthScreen';
 import { CountdownBanner } from './components/CountdownBanner';
 import { OverviewTab } from './components/OverviewTab';
@@ -44,6 +46,7 @@ export default function App() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [meals, setMeals] = useState<Meal[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
+  const [supplements, setSupplements] = useState<SupplementLog[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
@@ -67,11 +70,12 @@ export default function App() {
   const loadLiveData = useCallback(async (userId: string, email?: string) => {
     setDataLoading(true);
     try {
-      const [pRes, wRes, mRes, tRes] = await Promise.all([
+      const [pRes, wRes, mRes, tRes, sRes] = await Promise.all([
         supabase.from('ironman_profiles').select('*').order('created_at', { ascending: true }),
         supabase.from('ironman_workouts').select('*').order('workout_date', { ascending: false }),
         supabase.from('ironman_meals').select('*').order('meal_date', { ascending: false }),
         supabase.from('ironman_todos').select('*').order('created_at', { ascending: true }),
+        supabase.from('ironman_supplements').select('*').order('log_date', { ascending: false }),
       ]);
 
       let loadedProfiles = (pRes.data || []) as Profile[];
@@ -89,6 +93,7 @@ export default function App() {
       setWorkouts((wRes.data || []) as Workout[]);
       setMeals((mRes.data || []) as Meal[]);
       setTodos((tRes.data || []) as Todo[]);
+      setSupplements((sRes.data || []) as SupplementLog[]);
     } finally {
       setDataLoading(false);
     }
@@ -106,6 +111,7 @@ export default function App() {
     setWorkouts(demo.workouts);
     setMeals(demo.meals);
     setTodos(demo.todos);
+    setSupplements(demo.supplements);
     setDemoMode(true);
     setActiveTab('overview');
     setViewMode('mine');
@@ -121,6 +127,7 @@ export default function App() {
     setWorkouts([]);
     setMeals([]);
     setTodos([]);
+    setSupplements([]);
   }
 
   if (authLoading) {
@@ -245,6 +252,43 @@ export default function App() {
     setTodos((prev) => prev.filter((t) => t.id !== id));
     if (!demoMode) {
       await supabase.from('ironman_todos').delete().eq('id', id);
+    }
+  }
+
+  async function handleToggleSupplement(date: string, key: SupplementKey) {
+    const existing = supplements.find((s) => s.user_id === currentUserId && s.log_date === date);
+    const next = {
+      magnesium: existing?.magnesium ?? false,
+      creatine: existing?.creatine ?? false,
+      [key]: !(existing?.[key] ?? false),
+    };
+    if (existing) {
+      setSupplements((prev) =>
+        prev.map((s) => (s.id === existing.id ? { ...s, ...next, updated_at: new Date().toISOString() } : s)),
+      );
+    } else {
+      setSupplements((prev) => [
+        { id: `local-s-${Date.now()}`, user_id: currentUserId, log_date: date, ...next },
+        ...prev,
+      ]);
+    }
+    if (!demoMode) {
+      const { data, error } = await supabase
+        .from('ironman_supplements')
+        .upsert(
+          { user_id: currentUserId, log_date: date, ...next, updated_at: new Date().toISOString() },
+          { onConflict: 'user_id,log_date' },
+        )
+        .select()
+        .single();
+      if (!error && data) {
+        setSupplements((prev) => [
+          data as SupplementLog,
+          ...prev.filter((s) => !(s.user_id === currentUserId && s.log_date === date)),
+        ]);
+      } else if (error) {
+        loadLiveData(currentUserId, session?.user.email);
+      }
     }
   }
 
@@ -400,6 +444,8 @@ export default function App() {
             allWorkouts={workouts}
             allMeals={meals}
             allTodos={todos}
+            allSupplements={supplements}
+            onToggleSupplement={handleToggleSupplement}
             onQuickAddWorkout={() => {
               setViewMode('mine');
               setActiveTab('workouts');
@@ -428,6 +474,8 @@ export default function App() {
             profile={activeProfile}
             meals={meals.filter((m) => m.user_id === activeProfile.id)}
             isOwnView={isOwnView}
+            supplements={supplements}
+            onToggleSupplement={handleToggleSupplement}
             onAddMeal={handleAddMeal}
             onDeleteMeal={handleDeleteMeal}
           />

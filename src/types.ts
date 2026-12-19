@@ -102,3 +102,12 @@ export interface Achievement {
   progress: number; // 0-100
   progressLabel: string;
 }
+
+export interface SupplementLog {
+  id: string;
+  user_id: string;
+  log_date: string; // YYYY-MM-DD
+  magnesium: boolean;
+  creatine: boolean;
+  updated_at?: string;
+}

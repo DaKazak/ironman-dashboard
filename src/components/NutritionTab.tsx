@@ -9,13 +9,16 @@ import {
   Utensils,
   Salad,
 } from 'lucide-react';
-import { Meal, MealType, Profile } from '../types';
+import { Meal, MealType, Profile, SupplementLog } from '../types';
+import { SupplementKey, SupplementTracker } from './SupplementTracker';
 import { addDaysISO, formatDateISO, getCurrentPhase } from '../lib/trainingPlan';
 
 interface NutritionTabProps {
   profile: Profile;
   meals: Meal[];
   isOwnView: boolean;
+  supplements: SupplementLog[];
+  onToggleSupplement: (date: string, key: SupplementKey) => Promise<void> | void;
   onAddMeal: (m: Omit<Meal, 'id' | 'user_id' | 'created_at'>) => Promise<void>;
   onDeleteMeal: (id: string) => Promise<void>;
 }
@@ -72,6 +75,8 @@ export function NutritionTab({
   profile,
   meals,
   isOwnView,
+  supplements,
+  onToggleSupplement,
   onAddMeal,
   onDeleteMeal,
 }: NutritionTabProps) {
@@ -292,6 +297,17 @@ export function NutritionTab({
               Daily targets can be changed in Goals &amp; Sync.
             </p>
           </div>
+        </div>
+
+        <div className="mt-4">
+          <SupplementTracker
+            userId={profile.id}
+            logs={supplements}
+            date={selectedDate}
+            todayISO={formatDateISO(new Date())}
+            canEdit={isOwnView}
+            onToggle={onToggleSupplement}
+          />
         </div>
       </section>
 

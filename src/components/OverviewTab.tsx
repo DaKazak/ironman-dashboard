@@ -23,7 +23,8 @@ import {
 } from 'lucide-react';
 import { displayAvatarColor } from '../lib/avatarColor';
 import { RaceReadinessPanel } from './RaceReadinessPanel';
-import { Meal, Profile, Todo, ViewMode, Workout } from '../types';
+import { SupplementKey, SupplementTracker } from './SupplementTracker';
+import { Meal, Profile, SupplementLog, Todo, ViewMode, Workout } from '../types';
 import {
   calculateDailyScore,
   calculateWeeklyScore,
@@ -42,6 +43,8 @@ interface OverviewTabProps {
   allWorkouts: Workout[];
   allMeals: Meal[];
   allTodos: Todo[];
+  allSupplements: SupplementLog[];
+  onToggleSupplement: (date: string, key: SupplementKey) => Promise<void> | void;
   onQuickAddWorkout: () => void;
   onQuickAddMeal: () => void;
 }
@@ -201,6 +204,8 @@ export function OverviewTab({
   allWorkouts,
   allMeals,
   allTodos,
+  allSupplements,
+  onToggleSupplement,
   onQuickAddWorkout,
   onQuickAddMeal,
 }: OverviewTabProps) {
@@ -401,6 +406,17 @@ export function OverviewTab({
 
       {/* Race Readiness + Projected Finish vs Cut-off */}
       <RaceReadinessPanel profile={activeProfile} workouts={userWorkouts} />
+
+      {/* Daily supplement check-in (today) */}
+      <SupplementTracker
+        userId={activeProfile.id}
+        logs={allSupplements}
+        date={todayISO}
+        todayISO={todayISO}
+        canEdit={viewMode === 'mine'}
+        compact
+        onToggle={onToggleSupplement}
+      />
 
       {/* Daily & Weekly Scores */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

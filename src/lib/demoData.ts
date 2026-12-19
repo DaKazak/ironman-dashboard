@@ -1,4 +1,4 @@
-import { Meal, Profile, Todo, Workout } from '../types';
+import { Meal, Profile, SupplementLog, Todo, Workout } from '../types';
 import { addDaysISO, formatDateISO } from './trainingPlan';
 
 export const DEMO_DANIEL_ID = 'demo-daniel-001';
@@ -9,6 +9,7 @@ export function buildDemoDataset(today: Date = new Date()): {
   workouts: Workout[];
   meals: Meal[];
   todos: Todo[];
+  supplements: SupplementLog[];
 } {
   const t0 = formatDateISO(today);
   const d = (offset: number) => addDaysISO(t0, offset);
@@ -497,5 +498,30 @@ export function buildDemoDataset(today: Date = new Date()): {
     },
   ];
 
-  return { profiles, workouts, meals, todos };
+  const supplements: SupplementLog[] = [];
+  const danielMg = [true, true, true, false, true, true, true, true, true, false, true, true, true, true];
+  const danielCr = [true, true, false, true, true, true, false, true, true, true, true, false, true, true];
+  const partnerMg = [false, true, true, true, false, true, true, false, true, true, true, false, false, true];
+  const partnerCr = [true, false, true, true, true, false, true, true, false, true, true, true, false, true];
+  for (let i = 0; i < 14; i++) {
+    supplements.push({
+      id: `s-d-${i}`,
+      user_id: DEMO_DANIEL_ID,
+      log_date: d(-i),
+      magnesium: danielMg[i],
+      creatine: danielCr[i],
+    });
+    supplements.push({
+      id: `s-p-${i}`,
+      user_id: DEMO_PARTNER_ID,
+      log_date: d(-i),
+      magnesium: partnerMg[i],
+      creatine: partnerCr[i],
+    });
+  }
+  // Leave today unchecked so the daily check-in can be tried
+  supplements.find((s) => s.user_id === DEMO_DANIEL_ID && s.log_date === t0)!.creatine = false;
+  supplements.find((s) => s.user_id === DEMO_DANIEL_ID && s.log_date === t0)!.magnesium = false;
+
+  return { profiles, workouts, meals, todos, supplements };
 }
