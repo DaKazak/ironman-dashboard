@@ -1,0 +1,489 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import {
+  Activity,
+  Award,
+  CheckSquare,
+  Flame,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  RefreshCw,
+  Settings,
+  User,
+  Users,
+  Utensils,
+} from 'lucide-react';
+import { supabase } from './lib/supabase';
+import { buildDemoDataset, DEMO_DANIEL_ID } from './lib/demoData';
+import { Meal, Profile, TabId, Todo, TodoCategory, ViewMode, Workout } from './types';
+import { AuthScreen } from './components/AuthScreen';
+import { CountdownBanner } from './components/CountdownBanner';
+import { OverviewTab } from './components/OverviewTab';
+import { WorkoutsTab } from './components/WorkoutsTab';
+import { NutritionTab } from './components/NutritionTab';
+import { TodosTab } from './components/TodosTab';
+import { AchievementsTab } from './components/AchievementsTab';
+import { SettingsTab } from './components/SettingsTab';
+
+const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'workouts', label: 'Workouts', icon: Activity },
+  { id: 'nutrition', label: 'Nutrition', icon: Utensils },
+  { id: 'todos', label: 'Prep List', icon: CheckSquare },
+  { id: 'achievements', label: 'Badges', icon: Award },
+  { id: 'settings', label: 'Goals & Sync', icon: Settings },
+];
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
+
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [meals, setMeals] = useState<Meal[]>([]);
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [viewMode, setViewMode] = useState<ViewMode>('mine');
+  const [workoutModalSignal, setWorkoutModalSignal] = useState(0);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthLoading(false);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession) setDemoMode(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const loadLiveData = useCallback(async (userId: string, email?: string) => {
+    setDataLoading(true);
+    try {
+      const [pRes, wRes, mRes, tRes] = await Promise.all([
+        supabase.from('ironman_profiles').select('*').order('created_at', { ascending: true }),
+        supabase.from('ironman_workouts').select('*').order('workout_date', { ascending: false }),
+        supabase.from('ironman_meals').select('*').order('meal_date', { ascending: false }),
+        supabase.from('ironman_todos').select('*').order('created_at', { ascending: true }),
+      ]);
+
+      let loadedProfiles = (pRes.data || []) as Profile[];
+      if (!loadedProfiles.some((p) => p.id === userId)) {
+        const fallbackName = email ? email.split('@')[0] : 'Athlete';
+        const { data: created } = await supabase
+          .from('ironman_profiles')
+          .upsert({ id: userId, display_name: fallbackName })
+          .select()
+          .single();
+        if (created) loadedProfiles = [...loadedProfiles, created as Profile];
+      }
+
+      setProfiles(loadedProfiles);
+      setWorkouts((wRes.data || []) as Workout[]);
+      setMeals((mRes.data || []) as Meal[]);
+      setTodos((tRes.data || []) as Todo[]);
+    } finally {
+      setDataLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (session?.user) {
+      loadLiveData(session.user.id, session.user.email);
+    }
+  }, [session, loadLiveData]);
+
+  function enterDemoMode() {
+    const demo = buildDemoDataset();
+    setProfiles(demo.profiles);
+    setWorkouts(demo.workouts);
+    setMeals(demo.meals);
+    setTodos(demo.todos);
+    setDemoMode(true);
+    setActiveTab('overview');
+    setViewMode('mine');
+  }
+
+  async function handleSignOut() {
+    if (demoMode) {
+      setDemoMode(false);
+      return;
+    }
+    await supabase.auth.signOut();
+    setProfiles([]);
+    setWorkouts([]);
+    setMeals([]);
+    setTodos([]);
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!session && !demoMode) {
+    return <AuthScreen onEnterDemo={enterDemoMode} />;
+  }
+
+  const currentUserId = demoMode ? DEMO_DANIEL_ID : session!.user.id;
+  const myProfile = profiles.find((p) => p.id === currentUserId) || profiles[0];
+  const partnerProfile = profiles.find((p) => p.id !== currentUserId) || null;
+
+  if (!myProfile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center gap-3 text-slate-300 text-sm">
+        <Loader2 className="w-5 h-5 text-sky-400 animate-spin" />
+        Loading athlete profile...
+      </div>
+    );
+  }
+
+  const activeProfile = viewMode === 'partner' && partnerProfile ? partnerProfile : myProfile;
+  const isOwnView = viewMode === 'mine';
+
+  // CRUD handlers
+  async function handleAddWorkout(w: Omit<Workout, 'id' | 'user_id' | 'created_at'>) {
+    if (demoMode) {
+      const created: Workout = { ...w, id: `demo-w-${Date.now()}`, user_id: currentUserId };
+      setWorkouts((prev) => [created, ...prev]);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('ironman_workouts')
+      .insert({ ...w, user_id: currentUserId })
+      .select()
+      .single();
+    if (!error && data) {
+      setWorkouts((prev) => [data as Workout, ...prev]);
+    }
+  }
+
+  async function handleDeleteWorkout(id: string) {
+    setWorkouts((prev) => prev.filter((w) => w.id !== id));
+    if (!demoMode) {
+      await supabase.from('ironman_workouts').delete().eq('id', id);
+    }
+  }
+
+  async function handleAddMeal(m: Omit<Meal, 'id' | 'user_id' | 'created_at'>) {
+    if (demoMode) {
+      const created: Meal = { ...m, id: `demo-m-${Date.now()}`, user_id: currentUserId };
+      setMeals((prev) => [created, ...prev]);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('ironman_meals')
+      .insert({ ...m, user_id: currentUserId })
+      .select()
+      .single();
+    if (!error && data) {
+      setMeals((prev) => [data as Meal, ...prev]);
+    }
+  }
+
+  async function handleDeleteMeal(id: string) {
+    setMeals((prev) => prev.filter((m) => m.id !== id));
+    if (!demoMode) {
+      await supabase.from('ironman_meals').delete().eq('id', id);
+    }
+  }
+
+  async function handleAddTodo(t: {
+    title: string;
+    category: TodoCategory;
+    due_date: string | null;
+    is_shared: boolean;
+  }) {
+    if (demoMode) {
+      const created: Todo = {
+        ...t,
+        id: `demo-t-${Date.now()}`,
+        user_id: currentUserId,
+        completed: false,
+        completed_at: null,
+      };
+      setTodos((prev) => [created, ...prev]);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('ironman_todos')
+      .insert({ ...t, user_id: currentUserId })
+      .select()
+      .single();
+    if (!error && data) {
+      setTodos((prev) => [data as Todo, ...prev]);
+    }
+  }
+
+  async function handleToggleTodo(todo: Todo) {
+    const nextCompleted = !todo.completed;
+    const completedAt = nextCompleted ? new Date().toISOString() : null;
+    setTodos((prev) =>
+      prev.map((item) =>
+        item.id === todo.id ? { ...item, completed: nextCompleted, completed_at: completedAt } : item,
+      ),
+    );
+    if (!demoMode) {
+      await supabase
+        .from('ironman_todos')
+        .update({ completed: nextCompleted, completed_at: completedAt })
+        .eq('id', todo.id);
+    }
+  }
+
+  async function handleDeleteTodo(id: string) {
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+    if (!demoMode) {
+      await supabase.from('ironman_todos').delete().eq('id', id);
+    }
+  }
+
+  async function handleUpdateProfile(patch: Partial<Profile>) {
+    setProfiles((prev) => prev.map((p) => (p.id === currentUserId ? { ...p, ...patch } : p)));
+    if (!demoMode) {
+      await supabase.from('ironman_profiles').update(patch).eq('id', currentUserId);
+    }
+  }
+
+  return (
+    <div className="min-h-screen pb-20 md:pb-10">
+      {/* Demo Mode Banner */}
+      {demoMode && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs text-amber-200 flex flex-wrap items-center justify-center gap-3">
+          <span>
+            Viewing <strong>Demo Mode</strong> with sample data for Daniel &amp; Partner. Changes reset on refresh.
+          </span>
+          <button
+            type="button"
+            onClick={() => setDemoMode(false)}
+            className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold hover:bg-amber-300 transition cursor-pointer"
+          >
+            Sign Up for Live Cloud Sync
+          </button>
+        </div>
+      )}
+
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 backdrop-blur-md bg-[#060d1a]/85 border-b border-slate-800/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-500 flex items-center justify-center text-slate-950 font-black shadow-sm">
+              <Flame className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-sm sm:text-base font-extrabold tracking-tight text-white leading-none">
+                70.3 Greece
+              </div>
+              <div className="text-[11px] text-slate-400 font-medium">2027 Training HQ</div>
+            </div>
+          </div>
+
+          {/* Athlete View Switcher */}
+          <div className="flex items-center rounded-2xl bg-slate-900/90 p-1 border border-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('mine')}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                viewMode === 'mine' ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{myProfile.display_name}</span>
+              <span className="sm:hidden">Me</span>
+            </button>
+            <button
+              type="button"
+              disabled={!partnerProfile}
+              onClick={() => setViewMode('partner')}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-40 cursor-pointer ${
+                viewMode === 'partner'
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title={partnerProfile ? `View ${partnerProfile.display_name}` : 'Partner not signed up yet'}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {partnerProfile ? partnerProfile.display_name : 'Partner'}
+              </span>
+              <span className="sm:hidden">Partner</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('h2h');
+                setActiveTab('overview');
+              }}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                viewMode === 'h2h'
+                  ? 'bg-emerald-400 text-slate-950'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>H2H</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {!demoMode && (
+              <button
+                type="button"
+                onClick={() => loadLiveData(currentUserId, session?.user.email)}
+                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition cursor-pointer"
+                title="Refresh synced data"
+              >
+                <RefreshCw className={`w-4 h-4 ${dataLoading ? 'animate-spin text-sky-400' : ''}`} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+              title={demoMode ? 'Exit Demo' : 'Sign Out'}
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop Nav Tabs */}
+        <div className="hidden md:block border-t border-slate-800/60">
+          <div className="max-w-6xl mx-auto px-6 flex items-center gap-1 py-2">
+            {TABS.map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition cursor-pointer ${
+                    active
+                      ? 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+        <CountdownBanner
+          raceDate={myProfile.race_date}
+          targetFinishTime={myProfile.target_finish_time}
+          onEditRaceDate={() => {
+            setViewMode('mine');
+            setActiveTab('settings');
+          }}
+        />
+
+        {activeTab === 'overview' && (
+          <OverviewTab
+            viewMode={viewMode}
+            myProfile={myProfile}
+            partnerProfile={partnerProfile}
+            allWorkouts={workouts}
+            allMeals={meals}
+            allTodos={todos}
+            onQuickAddWorkout={() => {
+              setViewMode('mine');
+              setActiveTab('workouts');
+              setWorkoutModalSignal((n) => n + 1);
+            }}
+            onQuickAddMeal={() => {
+              setViewMode('mine');
+              setActiveTab('nutrition');
+            }}
+          />
+        )}
+
+        {activeTab === 'workouts' && (
+          <WorkoutsTab
+            profile={activeProfile}
+            workouts={workouts.filter((w) => w.user_id === activeProfile.id)}
+            isOwnView={isOwnView}
+            openModalSignal={workoutModalSignal}
+            onAddWorkout={handleAddWorkout}
+            onDeleteWorkout={handleDeleteWorkout}
+          />
+        )}
+
+        {activeTab === 'nutrition' && (
+          <NutritionTab
+            profile={activeProfile}
+            meals={meals.filter((m) => m.user_id === activeProfile.id)}
+            isOwnView={isOwnView}
+            onAddMeal={handleAddMeal}
+            onDeleteMeal={handleDeleteMeal}
+          />
+        )}
+
+        {activeTab === 'todos' && (
+          <TodosTab
+            myProfile={myProfile}
+            activeProfile={activeProfile}
+            todos={todos}
+            onAddTodo={handleAddTodo}
+            onToggleTodo={handleToggleTodo}
+            onDeleteTodo={handleDeleteTodo}
+          />
+        )}
+
+        {activeTab === 'achievements' && (
+          <AchievementsTab
+            profile={activeProfile}
+            workouts={workouts.filter((w) => w.user_id === activeProfile.id)}
+            meals={meals.filter((m) => m.user_id === activeProfile.id)}
+            todos={todos}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsTab
+            profile={myProfile}
+            onUpdateProfile={handleUpdateProfile}
+            onImportGarminWorkout={handleAddWorkout}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071122]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-6">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold transition cursor-pointer ${
+                active ? 'text-sky-400' : 'text-slate-400'
+              }`}
+            >
+              <Icon className="w-5 h-5 mb-0.5" />
+              <span>{t.label.split(' ')[0]}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
