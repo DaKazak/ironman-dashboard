@@ -7,9 +7,10 @@ import {
   Star,
   Trash2,
   Utensils,
+  Salad,
 } from 'lucide-react';
 import { Meal, MealType, Profile } from '../types';
-import { addDaysISO, formatDateISO } from '../lib/trainingPlan';
+import { addDaysISO, formatDateISO, getCurrentPhase } from '../lib/trainingPlan';
 
 interface NutritionTabProps {
   profile: Profile;
@@ -59,6 +60,14 @@ const QUICK_PRESETS = [
   },
 ];
 
+const FUELING_GUIDE = [
+  'Carbs: 5–7 g/kg on easy days, 7–10 g/kg on long ride/run days.',
+  'Protein: 1.6–2.0 g/kg daily, ~25–40 g per meal for recovery.',
+  'During sessions over 75 min: 60–90 g carbs/hr plus electrolytes.',
+  'Within 30–60 min after training: carbs + 25–30 g protein.',
+  'Hydration: hit the daily water target, more on hot or long days.',
+];
+
 export function NutritionTab({
   profile,
   meals,
@@ -89,6 +98,18 @@ export function NutritionTab({
         ? (dayMeals.reduce((s, m) => s + m.quality_score, 0) / dayMeals.length).toFixed(1)
         : '—',
   };
+
+  const phase = getCurrentPhase();
+  const proteinKcal = profile.daily_protein_g * 4;
+  const carbsKcal = profile.daily_carbs_g * 4;
+  const fatKcal = Math.max(0, profile.daily_calories_target - proteinKcal - carbsKcal);
+  const macroTotalKcal = Math.max(1, proteinKcal + carbsKcal + fatKcal);
+  const macroSplit = {
+    protein: Math.round((proteinKcal / macroTotalKcal) * 100),
+    carbs: Math.round((carbsKcal / macroTotalKcal) * 100),
+    fat: Math.round((fatKcal / macroTotalKcal) * 100),
+  };
+  const fatTargetG = Math.round(fatKcal / 9);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -147,60 +168,139 @@ export function NutritionTab({
         </div>
       </div>
 
-      {/* Macro & Hydration Bars */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {[
-          {
-            label: 'Calories',
-            current: totals.calories,
-            target: profile.daily_calories_target,
-            unit: 'kcal',
-            color: 'bg-sky-400',
-          },
-          {
-            label: 'Protein',
-            current: totals.protein,
-            target: profile.daily_protein_g,
-            unit: 'g',
-            color: 'bg-emerald-400',
-          },
-          {
-            label: 'Carbs',
-            current: totals.carbs,
-            target: profile.daily_carbs_g,
-            unit: 'g',
-            color: 'bg-amber-400',
-          },
-          {
-            label: 'Hydration',
-            current: totals.water,
-            target: Number(profile.daily_water_l),
-            unit: 'L',
-            color: 'bg-cyan-400',
-          },
-        ].map((item) => {
-          const pct = Math.min(100, Math.round((item.current / Math.max(0.1, item.target)) * 100));
-          return (
-            <div key={item.label} className="card-glass rounded-2xl p-4">
-              <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-                <span>{item.label}</span>
-                <span className="font-semibold text-slate-200">{pct}%</span>
+      {/* First cube: Diet — Daily Nutrition Plan & Targets */}
+      <section className="card-glass rounded-3xl p-5 sm:p-6 relative overflow-hidden">
+        <div className="absolute left-0 top-0 bottom-0 w-1 bg-sky-500" />
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center">
+              <Salad className="w-5 h-5 text-sky-400" />
+            </div>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-white">
+                Daily Diet Plan &amp; Targets
+              </h3>
+              <p className="text-xs text-slate-400">
+                {profile.display_name}&apos;s Ironman 70.3 fueling plan • {phase.name} phase ({phase.periodLabel})
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
+              Avg meal quality <span className="font-bold text-white">{totals.avgQuality}/5</span>
+            </span>
+            <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
+              {dayMeals.length} meal{dayMeals.length === 1 ? '' : 's'} logged
+            </span>
+          </div>
+        </div>
+
+        {/* Targets + progress for the selected day */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'Calories', current: totals.calories, target: profile.daily_calories_target, unit: 'kcal', bar: 'bg-sky-400' },
+            { label: 'Protein', current: totals.protein, target: profile.daily_protein_g, unit: 'g', bar: 'bg-white' },
+            { label: 'Carbs', current: totals.carbs, target: profile.daily_carbs_g, unit: 'g', bar: 'bg-slate-300' },
+            { label: 'Hydration', current: totals.water, target: Number(profile.daily_water_l), unit: 'L', bar: 'bg-sky-400' },
+          ].map((item) => {
+            const pct = Math.min(100, Math.round((item.current / Math.max(0.1, item.target)) * 100));
+            const remaining = Math.max(0, Number((item.target - item.current).toFixed(1)));
+            return (
+              <div key={item.label} className="rounded-2xl bg-slate-900/80 border border-slate-800 p-3.5">
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+                  <span className="font-semibold uppercase tracking-wider">{item.label}</span>
+                  <span className="font-semibold text-slate-200">{pct}%</span>
+                </div>
+                <div className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
+                  {item.current}{' '}
+                  <span className="text-xs font-normal text-slate-400">
+                    / {item.target} {item.unit}
+                  </span>
+                </div>
+                <div className="mt-2.5 h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${item.bar} transition-all duration-500`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="mt-1.5 text-[11px] text-slate-400 tabular-nums">
+                  {remaining > 0 ? `${remaining} ${item.unit} left` : 'Target reached'}
+                </div>
               </div>
-              <div className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
-                {item.current}{' '}
-                <span className="text-xs font-normal text-slate-400">
-                  / {item.target} {item.unit}
-                </span>
+            );
+          })}
+        </div>
+
+        {/* Macro breakdown + fueling guidance */}
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Target Macro Breakdown
               </div>
-              <div className="mt-2.5 h-2 rounded-full bg-slate-800/90 overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${item.color} transition-all duration-500`}
-                  style={{ width: `${pct}%` }}
-                />
+              <div className="text-[11px] text-slate-400">{profile.daily_calories_target} kcal / day</div>
+            </div>
+            <div className="flex h-3 rounded-full overflow-hidden bg-slate-800">
+              <div className="bg-white" style={{ width: `${macroSplit.protein}%` }} title="Protein" />
+              <div className="bg-sky-500" style={{ width: `${macroSplit.carbs}%` }} title="Carbs" />
+              <div className="bg-slate-500" style={{ width: `${macroSplit.fat}%` }} title="Fat" />
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-white" /> Protein
+                </div>
+                <div className="font-bold text-white tabular-nums mt-0.5">
+                  {profile.daily_protein_g}g <span className="text-slate-400 font-normal">• {macroSplit.protein}%</span>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-sky-500" /> Carbs
+                </div>
+                <div className="font-bold text-white tabular-nums mt-0.5">
+                  {profile.daily_carbs_g}g <span className="text-slate-400 font-normal">• {macroSplit.carbs}%</span>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-500" /> Fat
+                </div>
+                <div className="font-bold text-white tabular-nums mt-0.5">
+                  ~{fatTargetG}g <span className="text-slate-400 font-normal">• {macroSplit.fat}%</span>
+                </div>
               </div>
             </div>
-          );
-        })}
+            <div className="mt-3 pt-3 border-t border-slate-800 text-[11px] text-slate-400">
+              Logged today: {totals.protein}g protein • {totals.carbs}g carbs • {totals.fat}g fat
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2.5">
+              Ironman 70.3 Fueling Guide
+            </div>
+            <ul className="space-y-1.5 text-xs text-slate-300">
+              {FUELING_GUIDE.map((tip) => (
+                <li key={tip} className="flex items-start gap-2">
+                  <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                  <span>{tip}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2.5 text-[11px] text-slate-500">
+              Daily targets can be changed in Goals &amp; Sync.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Under the diet: log meals & logged meals */}
+      <div className="flex items-center gap-2 pt-1">
+        <Utensils className="w-4 h-4 text-sky-400" />
+        <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">
+          Meal Log • {selectedDate}
+        </h3>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
