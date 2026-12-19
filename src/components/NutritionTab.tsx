@@ -3,24 +3,29 @@ import {
   ChevronLeft,
   ChevronRight,
   Droplets,
+  Flame,
   Plus,
+  Salad,
   Star,
   Trash2,
   Utensils,
-  Salad,
 } from 'lucide-react';
-import { Meal, MealType, Profile, SupplementLog } from '../types';
-import { SupplementKey, SupplementTracker } from './SupplementTracker';
+import { GutLog, Meal, MealType, Profile, SupplementLog } from '../types';
 import { addDaysISO, formatDateISO, getCurrentPhase } from '../lib/trainingPlan';
+import { SupplementKey, SupplementTracker } from './SupplementTracker';
 
 interface NutritionTabProps {
   profile: Profile;
   meals: Meal[];
   isOwnView: boolean;
   supplements: SupplementLog[];
+  gutLogs: GutLog[];
   onToggleSupplement: (date: string, key: SupplementKey) => Promise<void> | void;
+  onSetDietAdherent: (date: string, val: boolean) => Promise<void> | void;
   onAddMeal: (m: Omit<Meal, 'id' | 'user_id' | 'created_at'>) => Promise<void>;
   onDeleteMeal: (id: string) => Promise<void>;
+  onAddGutLog: (g: Omit<GutLog, 'id' | 'user_id' | 'created_at'>) => Promise<void>;
+  onDeleteGutLog: (id: string) => Promise<void>;
 }
 
 const MEAL_TYPES: { id: MealType; label: string }[] = [
@@ -66,7 +71,7 @@ const QUICK_PRESETS = [
 const FUELING_GUIDE = [
   'Carbs: 5–7 g/kg on easy days, 7–10 g/kg on long ride/run days.',
   'Protein: 1.6–2.0 g/kg daily, ~25–40 g per meal for recovery.',
-  'During sessions over 75 min: 60–90 g carbs/hr plus electrolytes.',
+  'During sessions over 90 min: 60–90 g carbs/hr plus electrolytes.',
   'Within 30–60 min after training: carbs + 25–30 g protein.',
   'Hydration: hit the daily water target, more on hot or long days.',
 ];
@@ -76,9 +81,13 @@ export function NutritionTab({
   meals,
   isOwnView,
   supplements,
+  gutLogs,
   onToggleSupplement,
+  onSetDietAdherent,
   onAddMeal,
   onDeleteMeal,
+  onAddGutLog,
+  onDeleteGutLog,
 }: NutritionTabProps) {
   const [selectedDate, setSelectedDate] = useState(formatDateISO(new Date()));
   const [mealType, setMealType] = useState<MealType>('lunch');
@@ -90,6 +99,16 @@ export function NutritionTab({
   const [water, setWater] = useState('0.8');
   const [quality, setQuality] = useState('4');
   const [saving, setSaving] = useState(false);
+
+  // Gut training form state (>90 min sessions)
+  const [gutDate, setGutDate] = useState(formatDateISO(new Date()));
+  const [gutTitle, setGutTitle] = useState('');
+  const [gutDuration, setGutDuration] = useState('120');
+  const [gutCarbsHr, setGutCarbsHr] = useState('75');
+  const [gutProducts, setGutProducts] = useState('');
+  const [gutScore, setGutScore] = useState(5);
+  const [gutNotes, setGutNotes] = useState('');
+  const [savingGut, setSavingGut] = useState(false);
 
   const dayMeals = meals.filter((m) => m.meal_date === selectedDate);
   const totals = {
@@ -116,6 +135,12 @@ export function NutritionTab({
   };
   const fatTargetG = Math.round(fatKcal / 9);
 
+  // Best-tolerated fuels (gut_score >= 4)
+  const bestFuels = [...gutLogs]
+    .filter((g) => g.gut_score >= 4)
+    .sort((a, b) => b.gut_score - a.gut_score || b.carbs_per_hour_g - a.carbs_per_hour_g)
+    .slice(0, 3);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!description.trim()) return;
@@ -138,14 +163,36 @@ export function NutritionTab({
     }
   }
 
+  async function handleAddGut(e: React.FormEvent) {
+    e.preventDefault();
+    if (!gutProducts.trim()) return;
+    setSavingGut(true);
+    try {
+      await onAddGutLog({
+        log_date: gutDate,
+        workout_title: gutTitle.trim() || 'Long Endurance Session',
+        duration_min: Math.max(60, Number(gutDuration) || 90),
+        carbs_per_hour_g: Number(gutCarbsHr) || 60,
+        fuel_products: gutProducts.trim(),
+        gut_score: gutScore,
+        notes: gutNotes.trim() || null,
+      });
+      setGutTitle('');
+      setGutProducts('');
+      setGutNotes('');
+    } finally {
+      setSavingGut(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       {/* Header & Date Navigator */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">Meals &amp; Fueling Tracker</h2>
+          <h2 className="text-xl font-bold text-white">Diet, Fueling &amp; Gut Training</h2>
           <p className="text-xs sm:text-sm text-slate-400">
-            Daily macros &amp; hydration for {profile.display_name}
+            Daily diet targets, supplements, meal log &amp; race-day gut fueling for {profile.display_name}
           </p>
         </div>
 
@@ -294,11 +341,12 @@ export function NutritionTab({
               ))}
             </ul>
             <p className="mt-2.5 text-[11px] text-slate-500">
-              Daily targets can be changed in Goals &amp; Sync.
+              Daily targets can be auto-calculated or edited in Goals &amp; Sync.
             </p>
           </div>
         </div>
 
+        {/* Daily Diet Adherence (V/X) + Magnesium & Creatine */}
         <div className="mt-4">
           <SupplementTracker
             userId={profile.id}
@@ -306,7 +354,9 @@ export function NutritionTab({
             date={selectedDate}
             todayISO={formatDateISO(new Date())}
             canEdit={isOwnView}
+            showDietToggle
             onToggle={onToggleSupplement}
+            onSetDietAdherent={onSetDietAdherent}
           />
         </div>
       </section>
@@ -455,7 +505,7 @@ export function NutritionTab({
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm inline-flex items-center justify-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> {saving ? 'Adding...' : 'Add Meal'}
               </button>
@@ -517,6 +567,197 @@ export function NutritionTab({
           )}
         </div>
       </div>
+
+      {/* Section 4: Gut Training Log (Long Sessions > 90 min) */}
+      <section className="card-glass rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Flame className="w-5 h-5 text-sky-400" />
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-white">
+                Gut Training Log (Long Sessions &gt; 90 min)
+              </h3>
+              <p className="text-xs text-slate-400">
+                Rehearse race-day fueling (60–90 g carbs/hr) and rate stomach comfort (1 = GI distress → 5 = felt great)
+              </p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 border border-sky-400/30 text-sky-300">
+            Target: 60–90 g/hr
+          </span>
+        </div>
+
+        {/* Best-Tolerated Fuels Summary */}
+        {bestFuels.length > 0 && (
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-3.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+              Race-Ready Proven Fuels (Gut Score ≥ 4/5)
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {bestFuels.map((g) => (
+                <span
+                  key={g.id}
+                  className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200"
+                >
+                  <strong className="text-white">{g.fuel_products}</strong> • {g.carbs_per_hour_g}g/hr ({g.gut_score}/5)
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          {isOwnView && (
+            <form onSubmit={handleAddGut} className="lg:col-span-2 rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-3 h-fit">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Log Long-Session Fueling
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={gutDate}
+                    onChange={(e) => setGutDate(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Duration (min)</label>
+                  <input
+                    type="number"
+                    min="60"
+                    required
+                    value={gutDuration}
+                    onChange={(e) => setGutDuration(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={gutTitle}
+                onChange={(e) => setGutTitle(e.target.value)}
+                placeholder="Workout (e.g., 75km Long Bike Ride)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Carbs / Hour (g)</label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="140"
+                    required
+                    value={gutCarbsHr}
+                    onChange={(e) => setGutCarbsHr(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Gut Score (1–5)</label>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setGutScore(n)}
+                        className={`py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                          gutScore === n
+                            ? 'bg-sky-500 border-sky-400 text-white'
+                            : 'bg-slate-950 border-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                required
+                value={gutProducts}
+                onChange={(e) => setGutProducts(e.target.value)}
+                placeholder="Gels / Isotonic tried (e.g., Maurten 100 + Precision 1000)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+              />
+
+              <input
+                type="text"
+                value={gutNotes}
+                onChange={(e) => setGutNotes(e.target.value)}
+                placeholder="How did your stomach feel? Nausea, cramping, steady energy?"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+              />
+
+              <button
+                type="submit"
+                disabled={savingGut}
+                className="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> {savingGut ? 'Saving...' : 'Save Gut Log'}
+              </button>
+            </form>
+          )}
+
+          <div className={`${isOwnView ? 'lg:col-span-3' : 'lg:col-span-5'} space-y-2.5`}>
+            {gutLogs.length === 0 ? (
+              <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-8 text-center text-xs text-slate-400">
+                No long-session gut logs yet. Log your next 90+ min ride or run!
+              </div>
+            ) : (
+              [...gutLogs]
+                .sort((a, b) => b.log_date.localeCompare(a.log_date))
+                .map((g) => (
+                  <div
+                    key={g.id}
+                    className="rounded-2xl bg-slate-900/80 border border-slate-800 p-3.5 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="text-slate-400">{g.log_date}</span>
+                        <span className="font-bold text-white">{g.workout_title || 'Long Session'}</span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 font-semibold">
+                          {g.duration_min} min
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 font-bold">
+                          {g.carbs_per_hour_g} g/hr
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md font-bold ${
+                            g.gut_score >= 4
+                              ? 'bg-white text-slate-950'
+                              : g.gut_score <= 2
+                                ? 'bg-sky-500 text-white'
+                                : 'bg-slate-800 text-slate-200'
+                          }`}
+                        >
+                          Gut {g.gut_score}/5
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-200 font-medium">{g.fuel_products}</div>
+                      {g.notes && <div className="text-[11px] text-slate-400">{g.notes}</div>}
+                    </div>
+                    {isOwnView && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteGutLog(g.id)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

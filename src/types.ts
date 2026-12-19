@@ -1,8 +1,10 @@
 export type SportType = 'swim' | 'bike' | 'run' | 'brick' | 'strength';
+export type SwimEnvironment = 'pool' | 'open_water';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TodoCategory = 'race_logistics' | 'gear' | 'training' | 'nutrition' | 'recovery';
+export type BenchmarkType = 'swim_400m' | 'run_5k' | 'bike_40k';
 export type ViewMode = 'mine' | 'partner' | 'h2h';
-export type TabId = 'overview' | 'workouts' | 'nutrition' | 'todos' | 'achievements' | 'settings';
+export type TabId = 'overview' | 'workouts' | 'nutrition' | 'recovery' | 'todos' | 'achievements' | 'settings';
 
 export interface Profile {
   id: string;
@@ -22,6 +24,17 @@ export interface Profile {
   daily_water_l: number;
   garmin_connected: boolean;
   garmin_user_id: string | null;
+  // Section 1: Onboarding & Physiology
+  age?: number | null;
+  weight_kg?: number | null;
+  height_cm?: number | null;
+  weekly_hours_available?: number | null;
+  start_run_pace_min_km?: number | null;
+  start_bike_max_km?: number | null;
+  knows_freestyle?: boolean | null;
+  max_hr?: number | null;
+  resting_hr?: number | null;
+  onboarding_completed?: boolean | null;
   created_at?: string;
 }
 
@@ -40,6 +53,11 @@ export interface Workout {
   external_source: string;
   external_id: string | null;
   raw_payload?: Record<string, unknown> | null;
+  // Section 2: Swim environment & Brick specifics
+  swim_environment?: SwimEnvironment | null;
+  t2_duration_min?: number | null;
+  brick_run_km?: number | null;
+  brick_run_min?: number | null;
   created_at?: string;
 }
 
@@ -67,6 +85,52 @@ export interface Todo {
   is_shared: boolean;
   completed: boolean;
   completed_at: string | null;
+  created_at?: string;
+}
+
+export interface SupplementLog {
+  id: string;
+  user_id: string;
+  log_date: string; // YYYY-MM-DD
+  magnesium: boolean;
+  creatine: boolean;
+  diet_adherent?: boolean | null;
+  updated_at?: string;
+}
+
+export interface RecoveryLog {
+  id: string;
+  user_id: string;
+  log_date: string; // YYYY-MM-DD
+  sleep_hours: number | null;
+  energy_score: number | null; // 1-5
+  soreness_score: number | null; // 1-5 (1 = very sore, 5 = fresh)
+  resting_hr: number | null;
+  weight_kg: number | null;
+  notes: string | null;
+  updated_at?: string;
+}
+
+export interface GutLog {
+  id: string;
+  user_id: string;
+  log_date: string; // YYYY-MM-DD
+  workout_title: string | null;
+  duration_min: number;
+  carbs_per_hour_g: number;
+  fuel_products: string;
+  gut_score: number; // 1-5
+  notes: string | null;
+  created_at?: string;
+}
+
+export interface BenchmarkLog {
+  id: string;
+  user_id: string;
+  test_date: string; // YYYY-MM-DD
+  benchmark_type: BenchmarkType;
+  duration_sec: number;
+  notes: string | null;
   created_at?: string;
 }
 
@@ -101,13 +165,4 @@ export interface Achievement {
   unlocked: boolean;
   progress: number; // 0-100
   progressLabel: string;
-}
-
-export interface SupplementLog {
-  id: string;
-  user_id: string;
-  log_date: string; // YYYY-MM-DD
-  magnesium: boolean;
-  creatine: boolean;
-  updated_at?: string;
 }

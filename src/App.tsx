@@ -4,6 +4,7 @@ import {
   Activity,
   Award,
   CheckSquare,
+  HeartPulse,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -16,25 +17,40 @@ import {
 import { supabase } from './lib/supabase';
 import { IronmanBadge } from './components/IronmanBadge';
 import { buildDemoDataset, DEMO_DANIEL_ID } from './lib/demoData';
-import { Meal, Profile, SupplementLog, TabId, Todo, TodoCategory, ViewMode, Workout } from './types';
+import {
+  BenchmarkLog,
+  BenchmarkType,
+  GutLog,
+  Meal,
+  Profile,
+  RecoveryLog,
+  SupplementLog,
+  TabId,
+  Todo,
+  TodoCategory,
+  ViewMode,
+  Workout,
+} from './types';
 import { SupplementKey } from './components/SupplementTracker';
-import { formatDateISO } from './lib/trainingPlan';
 import { AuthScreen } from './components/AuthScreen';
 import { CountdownBanner } from './components/CountdownBanner';
+import { OnboardingModal } from './components/OnboardingModal';
 import { OverviewTab } from './components/OverviewTab';
 import { WorkoutsTab } from './components/WorkoutsTab';
 import { NutritionTab } from './components/NutritionTab';
+import { RecoveryTab } from './components/RecoveryTab';
 import { TodosTab } from './components/TodosTab';
 import { AchievementsTab } from './components/AchievementsTab';
 import { SettingsTab } from './components/SettingsTab';
 
-const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'workouts', label: 'Workouts', icon: Activity },
-  { id: 'nutrition', label: 'Nutrition', icon: Utensils },
-  { id: 'todos', label: 'Prep List', icon: CheckSquare },
-  { id: 'achievements', label: 'Badges', icon: Award },
-  { id: 'settings', label: 'Goals & Sync', icon: Settings },
+const TABS: { id: TabId; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: LayoutDashboard },
+  { id: 'workouts', label: 'Workouts', shortLabel: 'Train', icon: Activity },
+  { id: 'nutrition', label: 'Nutrition', shortLabel: 'Diet', icon: Utensils },
+  { id: 'recovery', label: 'Recovery', shortLabel: 'Health', icon: HeartPulse },
+  { id: 'todos', label: 'Prep List', shortLabel: 'Prep', icon: CheckSquare },
+  { id: 'achievements', label: 'Badges', shortLabel: 'Badges', icon: Award },
+  { id: 'settings', label: 'Goals & Sync', shortLabel: 'Goals', icon: Settings },
 ];
 
 export default function App() {
@@ -47,7 +63,11 @@ export default function App() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [supplements, setSupplements] = useState<SupplementLog[]>([]);
+  const [recovery, setRecovery] = useState<RecoveryLog[]>([]);
+  const [gutLogs, setGutLogs] = useState<GutLog[]>([]);
+  const [benchmarks, setBenchmarks] = useState<BenchmarkLog[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [viewMode, setViewMode] = useState<ViewMode>('mine');
@@ -70,12 +90,15 @@ export default function App() {
   const loadLiveData = useCallback(async (userId: string, email?: string) => {
     setDataLoading(true);
     try {
-      const [pRes, wRes, mRes, tRes, sRes] = await Promise.all([
+      const [pRes, wRes, mRes, tRes, sRes, rRes, gRes, bRes] = await Promise.all([
         supabase.from('ironman_profiles').select('*').order('created_at', { ascending: true }),
         supabase.from('ironman_workouts').select('*').order('workout_date', { ascending: false }),
         supabase.from('ironman_meals').select('*').order('meal_date', { ascending: false }),
         supabase.from('ironman_todos').select('*').order('created_at', { ascending: true }),
         supabase.from('ironman_supplements').select('*').order('log_date', { ascending: false }),
+        supabase.from('ironman_recovery').select('*').order('log_date', { ascending: false }),
+        supabase.from('ironman_gut_logs').select('*').order('log_date', { ascending: false }),
+        supabase.from('ironman_benchmarks').select('*').order('test_date', { ascending: true }),
       ]);
 
       let loadedProfiles = (pRes.data || []) as Profile[];
@@ -94,6 +117,9 @@ export default function App() {
       setMeals((mRes.data || []) as Meal[]);
       setTodos((tRes.data || []) as Todo[]);
       setSupplements((sRes.data || []) as SupplementLog[]);
+      setRecovery((rRes.data || []) as RecoveryLog[]);
+      setGutLogs((gRes.data || []) as GutLog[]);
+      setBenchmarks((bRes.data || []) as BenchmarkLog[]);
     } finally {
       setDataLoading(false);
     }
@@ -112,6 +138,9 @@ export default function App() {
     setMeals(demo.meals);
     setTodos(demo.todos);
     setSupplements(demo.supplements);
+    setRecovery(demo.recovery);
+    setGutLogs(demo.gutLogs);
+    setBenchmarks(demo.benchmarks);
     setDemoMode(true);
     setActiveTab('overview');
     setViewMode('mine');
@@ -128,6 +157,9 @@ export default function App() {
     setMeals([]);
     setTodos([]);
     setSupplements([]);
+    setRecovery([]);
+    setGutLogs([]);
+    setBenchmarks([]);
   }
 
   if (authLoading) {
@@ -157,6 +189,7 @@ export default function App() {
 
   const activeProfile = viewMode === 'partner' && partnerProfile ? partnerProfile : myProfile;
   const isOwnView = viewMode === 'mine';
+  const showOnboarding = !demoMode && !onboardingDismissed && myProfile.onboarding_completed === false;
 
   // CRUD handlers
   async function handleAddWorkout(w: Omit<Workout, 'id' | 'user_id' | 'created_at'>) {
@@ -255,12 +288,16 @@ export default function App() {
     }
   }
 
-  async function handleToggleSupplement(date: string, key: SupplementKey) {
+  async function upsertSupplementRow(
+    date: string,
+    patch: { magnesium?: boolean; creatine?: boolean; diet_adherent?: boolean | null },
+  ) {
     const existing = supplements.find((s) => s.user_id === currentUserId && s.log_date === date);
     const next = {
-      magnesium: existing?.magnesium ?? false,
-      creatine: existing?.creatine ?? false,
-      [key]: !(existing?.[key] ?? false),
+      magnesium: patch.magnesium !== undefined ? patch.magnesium : (existing?.magnesium ?? false),
+      creatine: patch.creatine !== undefined ? patch.creatine : (existing?.creatine ?? false),
+      diet_adherent:
+        patch.diet_adherent !== undefined ? patch.diet_adherent : (existing?.diet_adherent ?? null),
     };
     if (existing) {
       setSupplements((prev) =>
@@ -292,6 +329,104 @@ export default function App() {
     }
   }
 
+  async function handleToggleSupplement(date: string, key: SupplementKey) {
+    const existing = supplements.find((s) => s.user_id === currentUserId && s.log_date === date);
+    await upsertSupplementRow(date, { [key]: !(existing?.[key] ?? false) });
+  }
+
+  async function handleSetDietAdherent(date: string, val: boolean) {
+    await upsertSupplementRow(date, { diet_adherent: val });
+  }
+
+  async function handleSaveRecovery(entry: {
+    log_date: string;
+    sleep_hours: number | null;
+    energy_score: number | null;
+    soreness_score: number | null;
+    resting_hr: number | null;
+    weight_kg: number | null;
+    notes: string | null;
+  }) {
+    const existing = recovery.find((r) => r.user_id === currentUserId && r.log_date === entry.log_date);
+    if (existing) {
+      setRecovery((prev) =>
+        prev.map((r) => (r.id === existing.id ? { ...r, ...entry, updated_at: new Date().toISOString() } : r)),
+      );
+    } else {
+      setRecovery((prev) => [
+        { id: `local-r-${Date.now()}`, user_id: currentUserId, ...entry },
+        ...prev,
+      ]);
+    }
+    if (!demoMode) {
+      const { data, error } = await supabase
+        .from('ironman_recovery')
+        .upsert(
+          { user_id: currentUserId, ...entry, updated_at: new Date().toISOString() },
+          { onConflict: 'user_id,log_date' },
+        )
+        .select()
+        .single();
+      if (!error && data) {
+        setRecovery((prev) => [
+          data as RecoveryLog,
+          ...prev.filter((r) => !(r.user_id === currentUserId && r.log_date === entry.log_date)),
+        ]);
+      }
+    }
+  }
+
+  async function handleAddGutLog(g: Omit<GutLog, 'id' | 'user_id' | 'created_at'>) {
+    if (demoMode) {
+      const created: GutLog = { ...g, id: `demo-g-${Date.now()}`, user_id: currentUserId };
+      setGutLogs((prev) => [created, ...prev]);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('ironman_gut_logs')
+      .insert({ ...g, user_id: currentUserId })
+      .select()
+      .single();
+    if (!error && data) {
+      setGutLogs((prev) => [data as GutLog, ...prev]);
+    }
+  }
+
+  async function handleDeleteGutLog(id: string) {
+    setGutLogs((prev) => prev.filter((g) => g.id !== id));
+    if (!demoMode) {
+      await supabase.from('ironman_gut_logs').delete().eq('id', id);
+    }
+  }
+
+  async function handleAddBenchmark(b: {
+    test_date: string;
+    benchmark_type: BenchmarkType;
+    duration_sec: number;
+    notes: string | null;
+  }) {
+    if (demoMode) {
+      const created: BenchmarkLog = { ...b, id: `demo-b-${Date.now()}`, user_id: currentUserId };
+      setBenchmarks((prev) => [...prev, created]);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('ironman_benchmarks')
+      .insert({ ...b, user_id: currentUserId })
+      .select()
+      .single();
+    if (!error && data) {
+      setBenchmarks((prev) => [...prev, data as BenchmarkLog]);
+    }
+  }
+
+  async function handleDeleteBenchmark(id: string) {
+    setBenchmarks((prev) => prev.filter((b) => b.id !== id));
+    if (!demoMode) {
+      await supabase.from('ironman_benchmarks').delete().eq('id', id);
+    }
+  }
+
   async function handleUpdateProfile(patch: Partial<Profile>) {
     setProfiles((prev) => prev.map((p) => (p.id === currentUserId ? { ...p, ...patch } : p)));
     if (!demoMode) {
@@ -301,6 +436,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen pb-20 md:pb-10">
+      {showOnboarding && (
+        <OnboardingModal
+          profile={myProfile}
+          onComplete={handleUpdateProfile}
+          onSkip={() => setOnboardingDismissed(true)}
+        />
+      )}
+
       {/* Demo Mode Banner */}
       {demoMode && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs text-amber-200 flex flex-wrap items-center justify-center gap-3">
@@ -401,7 +544,7 @@ export default function App() {
 
         {/* Desktop Nav Tabs */}
         <div className="hidden md:block border-t border-slate-800/60">
-          <div className="max-w-6xl mx-auto px-6 flex items-center gap-1 py-2">
+          <div className="max-w-6xl mx-auto px-6 flex items-center gap-1 py-2 overflow-x-auto">
             {TABS.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
@@ -410,7 +553,7 @@ export default function App() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 cursor-pointer ${
                     active
                       ? 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
@@ -445,7 +588,13 @@ export default function App() {
             allMeals={meals}
             allTodos={todos}
             allSupplements={supplements}
+            allRecovery={recovery}
+            allBenchmarks={benchmarks}
             onToggleSupplement={handleToggleSupplement}
+            onSetDietAdherent={handleSetDietAdherent}
+            onSaveRecovery={handleSaveRecovery}
+            onAddBenchmark={handleAddBenchmark}
+            onDeleteBenchmark={handleDeleteBenchmark}
             onQuickAddWorkout={() => {
               setViewMode('mine');
               setActiveTab('workouts');
@@ -461,11 +610,17 @@ export default function App() {
         {activeTab === 'workouts' && (
           <WorkoutsTab
             profile={activeProfile}
+            myProfile={myProfile}
+            partnerProfile={partnerProfile}
             workouts={workouts.filter((w) => w.user_id === activeProfile.id)}
+            benchmarks={benchmarks}
             isOwnView={isOwnView}
             openModalSignal={workoutModalSignal}
             onAddWorkout={handleAddWorkout}
             onDeleteWorkout={handleDeleteWorkout}
+            onAddBenchmark={handleAddBenchmark}
+            onDeleteBenchmark={handleDeleteBenchmark}
+            onGoToNutrition={() => setActiveTab('nutrition')}
           />
         )}
 
@@ -475,9 +630,23 @@ export default function App() {
             meals={meals.filter((m) => m.user_id === activeProfile.id)}
             isOwnView={isOwnView}
             supplements={supplements}
+            gutLogs={gutLogs.filter((g) => g.user_id === activeProfile.id)}
             onToggleSupplement={handleToggleSupplement}
+            onSetDietAdherent={handleSetDietAdherent}
             onAddMeal={handleAddMeal}
             onDeleteMeal={handleDeleteMeal}
+            onAddGutLog={handleAddGutLog}
+            onDeleteGutLog={handleDeleteGutLog}
+          />
+        )}
+
+        {activeTab === 'recovery' && (
+          <RecoveryTab
+            profile={activeProfile}
+            logs={recovery.filter((r) => r.user_id === activeProfile.id)}
+            workouts={workouts.filter((w) => w.user_id === activeProfile.id)}
+            isOwnView={isOwnView}
+            onSaveRecovery={handleSaveRecovery}
           />
         )}
 
@@ -511,7 +680,7 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B0B0D]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-6">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B0B0D]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-7">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -520,12 +689,12 @@ export default function App() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center py-1 rounded-xl text-[9px] font-semibold transition cursor-pointer ${
                 active ? 'text-sky-400' : 'text-slate-400'
               }`}
             >
-              <Icon className="w-5 h-5 mb-0.5" />
-              <span>{t.label.split(' ')[0]}</span>
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span>{t.shortLabel}</span>
             </button>
           );
         })}

@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Check, Save, Sparkles, Upload, Watch } from 'lucide-react';
+import { Calculator, Check, Save, Sparkles, Upload, Watch } from 'lucide-react';
 import { Profile, SportType, Workout } from '../types';
 import { formatDateISO, getCurrentPhase } from '../lib/trainingPlan';
+import { calculateRecommendedNutrition } from '../lib/physiology';
 import { SUPABASE_URL } from '../lib/supabase';
+import { HrZonesCard } from './HrZonesCard';
 
 interface SettingsTabProps {
   profile: Profile;
@@ -46,12 +48,24 @@ export function SettingsTab({
     avatar_color: profile.avatar_color,
     race_date: profile.race_date,
     target_finish_time: profile.target_finish_time,
+    // Body metrics & onboarding
+    age: profile.age != null ? String(profile.age) : '',
+    weight_kg: profile.weight_kg != null ? String(profile.weight_kg) : '',
+    height_cm: profile.height_cm != null ? String(profile.height_cm) : '',
+    weekly_hours_available: profile.weekly_hours_available != null ? String(profile.weekly_hours_available) : '9',
+    start_run_pace_min_km: profile.start_run_pace_min_km != null ? String(profile.start_run_pace_min_km) : '',
+    start_bike_max_km: profile.start_bike_max_km != null ? String(profile.start_bike_max_km) : '',
+    knows_freestyle: profile.knows_freestyle ?? true,
+    max_hr: profile.max_hr != null ? String(profile.max_hr) : '',
+    resting_hr: profile.resting_hr != null ? String(profile.resting_hr) : '',
+    // Training targets
     weekly_swim_km: String(profile.weekly_swim_km),
     weekly_bike_km: String(profile.weekly_bike_km),
     weekly_run_km: String(profile.weekly_run_km),
     weekly_swim_sessions: String(profile.weekly_swim_sessions),
     weekly_bike_sessions: String(profile.weekly_bike_sessions),
     weekly_run_sessions: String(profile.weekly_run_sessions),
+    // Nutrition targets
     daily_calories_target: String(profile.daily_calories_target),
     daily_protein_g: String(profile.daily_protein_g),
     daily_carbs_g: String(profile.daily_carbs_g),
@@ -78,6 +92,22 @@ export function SettingsTab({
     }));
   }
 
+  function autoCalcNutrition() {
+    const rec = calculateRecommendedNutrition(
+      Number(form.age) || 30,
+      Number(form.weight_kg) || 75,
+      Number(form.height_cm) || 178,
+      Number(form.weekly_hours_available) || 9,
+    );
+    setForm((prev) => ({
+      ...prev,
+      daily_calories_target: String(rec.daily_calories_target),
+      daily_protein_g: String(rec.daily_protein_g),
+      daily_carbs_g: String(rec.daily_carbs_g),
+      daily_water_l: String(rec.daily_water_l),
+    }));
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -87,6 +117,16 @@ export function SettingsTab({
         avatar_color: form.avatar_color,
         race_date: form.race_date,
         target_finish_time: form.target_finish_time,
+        age: form.age ? Number(form.age) : null,
+        weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
+        height_cm: form.height_cm ? Number(form.height_cm) : null,
+        weekly_hours_available: form.weekly_hours_available ? Number(form.weekly_hours_available) : 9,
+        start_run_pace_min_km: form.start_run_pace_min_km ? Number(form.start_run_pace_min_km) : null,
+        start_bike_max_km: form.start_bike_max_km ? Number(form.start_bike_max_km) : null,
+        knows_freestyle: form.knows_freestyle,
+        max_hr: form.max_hr ? Number(form.max_hr) : null,
+        resting_hr: form.resting_hr ? Number(form.resting_hr) : null,
+        onboarding_completed: true,
         weekly_swim_km: Number(form.weekly_swim_km) || 4,
         weekly_bike_km: Number(form.weekly_bike_km) || 120,
         weekly_run_km: Number(form.weekly_run_km) || 25,
@@ -146,13 +186,13 @@ export function SettingsTab({
 
   return (
     <div className="space-y-6">
-      {/* Profile & Goals Form */}
+      {/* Profile, Body Metrics, Starting Level & Goals Form */}
       <form onSubmit={handleSave} className="card-glass rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-white">Athlete Profile &amp; Weekly Goals</h2>
+            <h2 className="text-lg font-bold text-white">Athlete Profile, Physiology &amp; Weekly Goals</h2>
             <p className="text-xs text-slate-400">
-              Customize your Ironman 70.3 Greece targets, race date, and daily nutrition goals
+              Update body metrics, training availability, starting baseline, HR zones &amp; targets
             </p>
           </div>
           <button
@@ -210,6 +250,134 @@ export function SettingsTab({
             </div>
           </div>
         </div>
+
+        {/* Section 1: Body Metrics, Availability, Starting Level & HR */}
+        <div className="pt-4 border-t border-slate-800/80 space-y-3">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Body Metrics, Availability &amp; Starting Level
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Age</label>
+              <input
+                type="number"
+                value={form.age}
+                onChange={(e) => setForm({ ...form, age: e.target.value })}
+                placeholder="31"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Weight (kg)</label>
+              <input
+                type="number"
+                step="0.5"
+                value={form.weight_kg}
+                onChange={(e) => setForm({ ...form, weight_kg: e.target.value })}
+                placeholder="76"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Height (cm)</label>
+              <input
+                type="number"
+                value={form.height_cm}
+                onChange={(e) => setForm({ ...form, height_cm: e.target.value })}
+                placeholder="180"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-sky-300 mb-1">Avail. Hours / Wk</label>
+              <input
+                type="number"
+                step="0.5"
+                value={form.weekly_hours_available}
+                onChange={(e) => setForm({ ...form, weekly_hours_available: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Max HR (bpm)</label>
+              <input
+                type="number"
+                value={form.max_hr}
+                onChange={(e) => setForm({ ...form, max_hr: e.target.value })}
+                placeholder="190"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Resting HR (bpm)</label>
+              <input
+                type="number"
+                value={form.resting_hr}
+                onChange={(e) => setForm({ ...form, resting_hr: e.target.value })}
+                placeholder="52"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Start Run Pace (min/km)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={form.start_run_pace_min_km}
+                onChange={(e) => setForm({ ...form, start_run_pace_min_km: e.target.value })}
+                placeholder="5.5"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Start Max Bike Distance (km)</label>
+              <input
+                type="number"
+                value={form.start_bike_max_km}
+                onChange={(e) => setForm({ ...form, start_bike_max_km: e.target.value })}
+                placeholder="60"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Freestyle Swimming</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, knows_freestyle: true })}
+                  className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                    form.knows_freestyle
+                      ? 'bg-sky-500 border-sky-400 text-white'
+                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  Knows Freestyle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, knows_freestyle: false })}
+                  className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                    !form.knows_freestyle
+                      ? 'bg-sky-500 border-sky-400 text-white'
+                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  Still Learning
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Heart Rate Training Zones (Z1-Z5) */}
+        <HrZonesCard
+          age={form.age ? Number(form.age) : null}
+          maxHr={form.max_hr ? Number(form.max_hr) : null}
+          restingHr={form.resting_hr ? Number(form.resting_hr) : null}
+        />
 
         <div className="pt-4 border-t border-slate-800/80">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
@@ -277,8 +445,17 @@ export function SettingsTab({
         </div>
 
         <div className="pt-4 border-t border-slate-800/80">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-            Daily Nutrition &amp; Hydration Targets
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Daily Nutrition &amp; Hydration Targets
+            </div>
+            <button
+              type="button"
+              onClick={autoCalcNutrition}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Calculator className="w-3.5 h-3.5 text-sky-400" /> Auto-calculate from body metrics &amp; hours
+            </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>

@@ -11,20 +11,34 @@ import {
   CartesianGrid,
 } from 'recharts';
 import {
-  Waves,
-  Bike,
-  Footprints,
-  Flame,
-  Trophy,
-  Plus,
-  Users,
-  TrendingUp,
   Award,
+  Bike,
+  CheckCircle2,
+  Flame,
+  Footprints,
+  Mountain,
+  Plus,
+  TrendingUp,
+  Trophy,
+  Users,
+  Waves,
 } from 'lucide-react';
 import { displayAvatarColor } from '../lib/avatarColor';
 import { RaceReadinessPanel } from './RaceReadinessPanel';
 import { SupplementKey, SupplementTracker } from './SupplementTracker';
-import { Meal, Profile, SupplementLog, Todo, ViewMode, Workout } from '../types';
+import { MorningCheckinCard } from './RecoveryTab';
+import { BenchmarksPanel } from './BenchmarksPanel';
+import {
+  BenchmarkLog,
+  BenchmarkType,
+  Meal,
+  Profile,
+  RecoveryLog,
+  SupplementLog,
+  Todo,
+  ViewMode,
+  Workout,
+} from '../types';
 import {
   calculateDailyScore,
   calculateWeeklyScore,
@@ -34,6 +48,13 @@ import {
   getLast7DaysScores,
   getWeeklyVolumes,
 } from '../lib/scoring';
+import {
+  calculateConsistency,
+  COSTA_NAVARINO_BIKE_ELEVATION_M,
+  formatDurationHM,
+  getPeriodVolumes,
+  getWeeklySportBreakdown,
+} from '../lib/physiology';
 import { formatDateISO, getStartOfWeekISO, IRONMAN_703_DISTANCES } from '../lib/trainingPlan';
 
 interface OverviewTabProps {
@@ -44,7 +65,26 @@ interface OverviewTabProps {
   allMeals: Meal[];
   allTodos: Todo[];
   allSupplements: SupplementLog[];
+  allRecovery: RecoveryLog[];
+  allBenchmarks: BenchmarkLog[];
   onToggleSupplement: (date: string, key: SupplementKey) => Promise<void> | void;
+  onSetDietAdherent: (date: string, val: boolean) => Promise<void> | void;
+  onSaveRecovery: (entry: {
+    log_date: string;
+    sleep_hours: number | null;
+    energy_score: number | null;
+    soreness_score: number | null;
+    resting_hr: number | null;
+    weight_kg: number | null;
+    notes: string | null;
+  }) => Promise<void>;
+  onAddBenchmark: (b: {
+    test_date: string;
+    benchmark_type: BenchmarkType;
+    duration_sec: number;
+    notes: string | null;
+  }) => Promise<void>;
+  onDeleteBenchmark: (id: string) => Promise<void>;
   onQuickAddWorkout: () => void;
   onQuickAddMeal: () => void;
 }
@@ -136,6 +176,7 @@ function SportGoalCard({
   colorClass,
   barColor,
   currentKm,
+  durationMin,
   targetKm,
   sessions,
   targetSessions,
@@ -147,6 +188,7 @@ function SportGoalCard({
   colorClass: string;
   barColor: string;
   currentKm: number;
+  durationMin: number;
   targetKm: number;
   sessions: number;
   targetSessions: number;
@@ -166,7 +208,7 @@ function SportGoalCard({
           <div>
             <div className="text-sm font-bold text-white">{title}</div>
             <div className="text-xs text-slate-400">
-              {sessions} / {targetSessions} sessions this wk
+              {sessions} / {targetSessions} sess • {formatDurationHM(durationMin)}
             </div>
           </div>
         </div>
@@ -205,11 +247,18 @@ export function OverviewTab({
   allMeals,
   allTodos,
   allSupplements,
+  allRecovery,
+  allBenchmarks,
   onToggleSupplement,
+  onSetDietAdherent,
+  onSaveRecovery,
+  onAddBenchmark,
+  onDeleteBenchmark,
   onQuickAddWorkout,
   onQuickAddMeal,
 }: OverviewTabProps) {
   const [chartRange, setChartRange] = useState<'7d' | '4w'>('7d');
+  const [h2hPeriod, setH2hPeriod] = useState<'week' | 'month'>('week');
   const today = new Date();
   const todayISO = formatDateISO(today);
   const weekStartISO = getStartOfWeekISO(today);
@@ -221,7 +270,7 @@ export function OverviewTab({
           <Users className="w-10 h-10 text-sky-400 mx-auto mb-3" />
           <h3 className="text-lg font-bold text-white">Waiting for Your Training Partner</h3>
           <p className="text-sm text-slate-400 mt-1 max-w-md mx-auto">
-            Have your friend create an account on this dashboard. As soon as they sign up, Head-to-Head weekly volume, scores, streaks, and badges will appear here automatically.
+            Have your friend create an account on this dashboard. As soon as they sign up, Head-to-Head weekly &amp; monthly volume, consistency, streaks, and benchmarks will appear here automatically.
           </p>
         </div>
       );
@@ -232,8 +281,9 @@ export function OverviewTab({
     const pW = allWorkouts.filter((w) => w.user_id === partnerProfile.id);
     const pM = allMeals.filter((m) => m.user_id === partnerProfile.id);
 
-    const myVol = getWeeklyVolumes(myW, weekStartISO);
-    const pVol = getWeeklyVolumes(pW, weekStartISO);
+    const periodDays = h2hPeriod === 'week' ? 7 : 30;
+    const myPer = getPeriodVolumes(myW, myProfile, periodDays, today);
+    const pPer = getPeriodVolumes(pW, partnerProfile, periodDays, today);
 
     const myDaily = calculateDailyScore(todayISO, myProfile, myW, myM, allTodos);
     const pDaily = calculateDailyScore(todayISO, partnerProfile, pW, pM, allTodos);
@@ -248,18 +298,47 @@ export function OverviewTab({
     const pBadges = evaluateAchievements(partnerProfile, pW, pM, allTodos, todayISO).filter((b) => b.unlocked).length;
 
     const h2hVolumeData = [
-      { sport: 'Swim (km ×10)', [myProfile.display_name]: Number((myVol.swimKm * 10).toFixed(1)), [partnerProfile.display_name]: Number((pVol.swimKm * 10).toFixed(1)) },
-      { sport: 'Bike (km)', [myProfile.display_name]: myVol.bikeKm, [partnerProfile.display_name]: pVol.bikeKm },
-      { sport: 'Run (km)', [myProfile.display_name]: myVol.runKm, [partnerProfile.display_name]: pVol.runKm },
+      { sport: 'Swim (km ×10)', [myProfile.display_name]: Number((myPer.swimKm * 10).toFixed(1)), [partnerProfile.display_name]: Number((pPer.swimKm * 10).toFixed(1)) },
+      { sport: 'Bike (km)', [myProfile.display_name]: myPer.bikeKm, [partnerProfile.display_name]: pPer.bikeKm },
+      { sport: 'Run (km)', [myProfile.display_name]: myPer.runKm, [partnerProfile.display_name]: pPer.runKm },
     ];
 
     return (
       <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-white">Head-to-Head Comparison</h2>
+            <p className="text-xs sm:text-sm text-slate-400">
+              Side-by-side volume, hours, consistency %, active streak &amp; monthly control benchmarks
+            </p>
+          </div>
+          <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => setH2hPeriod('week')}
+              className={`px-3.5 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+                h2hPeriod === 'week' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Last 7 Days
+            </button>
+            <button
+              type="button"
+              onClick={() => setH2hPeriod('month')}
+              className={`px-3.5 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+                h2hPeriod === 'month' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Last 30 Days
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
-            { prof: myProfile, daily: myDaily, weekly: myWeekly, streak: myStreak, badges: myBadges, vol: myVol },
-            { prof: partnerProfile, daily: pDaily, weekly: pWeekly, streak: pStreak, badges: pBadges, vol: pVol },
-          ].map(({ prof, daily, weekly, streak, badges, vol }) => (
+            { prof: myProfile, daily: myDaily, weekly: myWeekly, streak: myStreak, badges: myBadges, per: myPer },
+            { prof: partnerProfile, daily: pDaily, weekly: pWeekly, streak: pStreak, badges: pBadges, per: pPer },
+          ].map(({ prof, daily, weekly, streak, badges, per }) => (
             <div key={prof.id} className="card-glass rounded-3xl p-5">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
@@ -272,7 +351,7 @@ export function OverviewTab({
                   <div>
                     <div className="text-base font-bold text-white">{prof.display_name}</div>
                     <div className="text-xs text-slate-400">
-                      Goal {prof.target_finish_time} • {vol.totalSessions} workouts this wk
+                      {per.totalHours} hrs • {per.totalSessions}/{per.plannedSessions} sessions ({per.consistencyPct}% plan)
                     </div>
                   </div>
                 </div>
@@ -282,33 +361,41 @@ export function OverviewTab({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="grid grid-cols-4 gap-2 text-center">
                 <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-2.5">
-                  <div className="text-xs text-slate-400">Today</div>
-                  <div className="text-lg font-bold text-sky-400 tabular-nums">{daily.total}</div>
+                  <div className="text-[11px] text-slate-400">Today</div>
+                  <div className="text-base font-bold text-sky-400 tabular-nums">{daily.total}</div>
                 </div>
                 <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-2.5">
-                  <div className="text-xs text-slate-400">Streak</div>
-                  <div className="text-lg font-bold text-amber-400 tabular-nums">{streak}d</div>
+                  <div className="text-[11px] text-slate-400">Plan %</div>
+                  <div className="text-base font-bold text-white tabular-nums">{per.consistencyPct}%</div>
                 </div>
                 <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-2.5">
-                  <div className="text-xs text-slate-400">Badges</div>
-                  <div className="text-lg font-bold text-yellow-400 tabular-nums">{badges}/12</div>
+                  <div className="text-[11px] text-slate-400">Streak</div>
+                  <div className="text-base font-bold text-amber-400 tabular-nums">{streak}d</div>
+                </div>
+                <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-2.5">
+                  <div className="text-[11px] text-slate-400">Badges</div>
+                  <div className="text-base font-bold text-yellow-400 tabular-nums">{badges}/12</div>
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
+              <div className="mt-4 grid grid-cols-4 gap-2 text-xs">
                 <div className="rounded-xl bg-sky-500/10 border border-sky-500/20 px-2.5 py-2 text-sky-300">
                   <div className="opacity-75">Swim</div>
-                  <div className="font-bold text-white text-sm">{vol.swimKm} km</div>
+                  <div className="font-bold text-white text-sm">{per.swimKm} km</div>
                 </div>
                 <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-2.5 py-2 text-amber-300">
                   <div className="opacity-75">Bike</div>
-                  <div className="font-bold text-white text-sm">{vol.bikeKm} km</div>
+                  <div className="font-bold text-white text-sm">{per.bikeKm} km</div>
                 </div>
                 <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-2 text-emerald-300">
                   <div className="opacity-75">Run</div>
-                  <div className="font-bold text-white text-sm">{vol.runKm} km</div>
+                  <div className="font-bold text-white text-sm">{per.runKm} km</div>
+                </div>
+                <div className="rounded-xl bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-300">
+                  <div className="opacity-75">Climb</div>
+                  <div className="font-bold text-white text-sm">{per.elevationM} m</div>
                 </div>
               </div>
             </div>
@@ -318,9 +405,11 @@ export function OverviewTab({
         <div className="card-glass rounded-3xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-base font-bold text-white">Weekly Volume Head-to-Head</h3>
+              <h3 className="text-base font-bold text-white">
+                {h2hPeriod === 'week' ? 'Weekly' : 'Monthly'} Volume Head-to-Head
+              </h3>
               <p className="text-xs text-slate-400">
-                Current week distance comparison (Swim scaled ×10 for visual balance)
+                Distance comparison over last {periodDays} days (Swim scaled ×10 for visual balance)
               </p>
             </div>
           </div>
@@ -344,6 +433,16 @@ export function OverviewTab({
             </ResponsiveContainer>
           </div>
         </div>
+
+        {/* Monthly Control Benchmarks */}
+        <BenchmarksPanel
+          myProfile={myProfile}
+          partnerProfile={partnerProfile}
+          benchmarks={allBenchmarks}
+          canAdd
+          onAddBenchmark={onAddBenchmark}
+          onDeleteBenchmark={onDeleteBenchmark}
+        />
       </div>
     );
   }
@@ -351,10 +450,13 @@ export function OverviewTab({
   const activeProfile = viewMode === 'partner' && partnerProfile ? partnerProfile : myProfile;
   const userWorkouts = allWorkouts.filter((w) => w.user_id === activeProfile.id);
   const userMeals = allMeals.filter((m) => m.user_id === activeProfile.id);
+  const userRecovery = allRecovery.filter((r) => r.user_id === activeProfile.id);
 
   const dailyScore = calculateDailyScore(todayISO, activeProfile, userWorkouts, userMeals, allTodos);
   const weeklyScore = calculateWeeklyScore(weekStartISO, activeProfile, userWorkouts, userMeals, allTodos);
   const weeklyVol = getWeeklyVolumes(userWorkouts, weekStartISO);
+  const weeklyBreakdown = getWeeklySportBreakdown(userWorkouts, weekStartISO);
+  const consistency = calculateConsistency(userWorkouts, activeProfile, weekStartISO);
   const streak = getActiveStreak(userWorkouts, userMeals, todayISO);
   const badges = evaluateAchievements(activeProfile, userWorkouts, userMeals, allTodos, todayISO);
   const unlockedCount = badges.filter((b) => b.unlocked).length;
@@ -369,22 +471,30 @@ export function OverviewTab({
     .filter((w) => w.sport === 'run' || w.sport === 'brick')
     .reduce((m, w) => Math.max(m, Number(w.distance_km)), 0);
 
+  const elevPct = Math.min(
+    100,
+    Math.round((weeklyBreakdown.weeklyBikeElevM / COSTA_NAVARINO_BIKE_ELEVATION_M) * 100),
+  );
+
   const chart7d = getLast7DaysScores(activeProfile, userWorkouts, userMeals, allTodos, today);
   const chart4w = getLast4WeeksScores(activeProfile, userWorkouts, userMeals, allTodos, today);
 
   return (
     <div className="space-y-5">
-      {/* Quick Action Bar for Own Profile */}
-      {viewMode === 'mine' && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4 text-xs sm:text-sm">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-300 font-semibold">
-              <Flame className="w-4 h-4" /> {streak}-day active streak
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-yellow-500/12 border border-yellow-500/25 text-yellow-300 font-semibold">
-              <Award className="w-4 h-4" /> {unlockedCount}/{badges.length} badges unlocked
-            </span>
-          </div>
+      {/* Status & Quick Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300 font-semibold">
+            <CheckCircle2 className="w-4 h-4" /> Consistency: {consistency.completed}/{consistency.planned} ({consistency.pct}%)
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-300 font-semibold">
+            <Flame className="w-4 h-4" /> {streak}-day streak
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-yellow-500/12 border border-yellow-500/25 text-yellow-300 font-semibold">
+            <Award className="w-4 h-4" /> {unlockedCount}/{badges.length} badges
+          </span>
+        </div>
+        {viewMode === 'mine' && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -401,13 +511,23 @@ export function OverviewTab({
               <Plus className="w-4 h-4 text-emerald-400" /> Log Meal
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Race Readiness + Projected Finish vs Cut-off */}
       <RaceReadinessPanel profile={activeProfile} workouts={userWorkouts} />
 
-      {/* Daily supplement check-in (today) */}
+      {/* 10-Second Morning Check-In & Resting HR Spike Alert */}
+      <MorningCheckinCard
+        profile={activeProfile}
+        logs={userRecovery}
+        todayISO={todayISO}
+        canEdit={viewMode === 'mine'}
+        compact
+        onSaveRecovery={onSaveRecovery}
+      />
+
+      {/* Daily Diet & Supplement Check-In (today) */}
       <SupplementTracker
         userId={activeProfile.id}
         logs={allSupplements}
@@ -415,7 +535,9 @@ export function OverviewTab({
         todayISO={todayISO}
         canEdit={viewMode === 'mine'}
         compact
+        showDietToggle
         onToggle={onToggleSupplement}
+        onSetDietAdherent={onSetDietAdherent}
       />
 
       {/* Daily & Weekly Scores */}
@@ -428,13 +550,13 @@ export function OverviewTab({
         />
         <ScoreGauge
           label="This Week's Score"
-          sublabel={`${weeklyVol.totalSessions} workouts • ${(weeklyVol.totalMinutes / 60).toFixed(1)} hrs logged`}
+          sublabel={`${weeklyVol.totalSessions} workouts • ${formatDurationHM(weeklyVol.totalMinutes)} logged`}
           score={weeklyScore.total}
           breakdown={weeklyScore}
         />
       </div>
 
-      {/* Swim / Bike / Run Weekly Goals */}
+      {/* Swim / Bike / Run Weekly Goals (km + duration) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <SportGoalCard
           title="Swim"
@@ -442,6 +564,7 @@ export function OverviewTab({
           colorClass="bg-sky-500/15 border border-sky-500/30"
           barColor="bg-sky-400"
           currentKm={weeklyVol.swimKm}
+          durationMin={weeklyBreakdown.swim.min}
           targetKm={activeProfile.weekly_swim_km}
           sessions={weeklyVol.swimSessions}
           targetSessions={activeProfile.weekly_swim_sessions}
@@ -454,6 +577,7 @@ export function OverviewTab({
           colorClass="bg-amber-500/15 border border-amber-500/30"
           barColor="bg-amber-400"
           currentKm={weeklyVol.bikeKm}
+          durationMin={weeklyBreakdown.bike.min}
           targetKm={activeProfile.weekly_bike_km}
           sessions={weeklyVol.bikeSessions}
           targetSessions={activeProfile.weekly_bike_sessions}
@@ -466,12 +590,43 @@ export function OverviewTab({
           colorClass="bg-emerald-500/15 border border-emerald-500/30"
           barColor="bg-emerald-400"
           currentKm={weeklyVol.runKm}
+          durationMin={weeklyBreakdown.run.min}
           targetKm={activeProfile.weekly_run_km}
           sessions={weeklyVol.runSessions}
           targetSessions={activeProfile.weekly_run_sessions}
           longestKm={longestRun}
           raceDistanceKm={IRONMAN_703_DISTANCES.runKm}
         />
+      </div>
+
+      {/* Costa Navarino Climb & Strength Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="card-glass rounded-2xl p-4 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-white inline-flex items-center gap-1.5">
+              <Mountain className="w-4 h-4 text-sky-400" /> Weekly Bike Elevation vs Costa Navarino ({COSTA_NAVARINO_BIKE_ELEVATION_M} m)
+            </span>
+            <span className="font-bold text-sky-300 tabular-nums">
+              {weeklyBreakdown.weeklyBikeElevM} m ({elevPct}%)
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-full rounded-full bg-sky-500 transition-all duration-500" style={{ width: `${elevPct}%` }} />
+          </div>
+        </div>
+
+        <div className="card-glass rounded-2xl p-4 flex items-center justify-between text-xs">
+          <div>
+            <div className="font-bold text-white">Strength &amp; Core (This Week)</div>
+            <div className="text-slate-400 mt-0.5">Injury prevention &amp; aero posture durability</div>
+          </div>
+          <div className="text-right">
+            <div className="text-lg font-extrabold text-white tabular-nums">
+              {formatDurationHM(weeklyBreakdown.strength.min)}
+            </div>
+            <div className="text-slate-400">{weeklyBreakdown.strength.sessions} sessions</div>
+          </div>
+        </div>
       </div>
 
       {/* Score Trend Chart */}

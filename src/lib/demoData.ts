@@ -1,4 +1,13 @@
-import { Meal, Profile, SupplementLog, Todo, Workout } from '../types';
+import {
+  BenchmarkLog,
+  GutLog,
+  Meal,
+  Profile,
+  RecoveryLog,
+  SupplementLog,
+  Todo,
+  Workout,
+} from '../types';
 import { addDaysISO, formatDateISO } from './trainingPlan';
 
 export const DEMO_DANIEL_ID = 'demo-daniel-001';
@@ -10,6 +19,9 @@ export function buildDemoDataset(today: Date = new Date()): {
   meals: Meal[];
   todos: Todo[];
   supplements: SupplementLog[];
+  recovery: RecoveryLog[];
+  gutLogs: GutLog[];
+  benchmarks: BenchmarkLog[];
 } {
   const t0 = formatDateISO(today);
   const d = (offset: number) => addDaysISO(t0, offset);
@@ -33,6 +45,16 @@ export function buildDemoDataset(today: Date = new Date()): {
       daily_water_l: 3.2,
       garmin_connected: false,
       garmin_user_id: null,
+      age: 31,
+      weight_kg: 76.5,
+      height_cm: 180,
+      weekly_hours_available: 10,
+      start_run_pace_min_km: 5.2,
+      start_bike_max_km: 74,
+      knows_freestyle: true,
+      max_hr: 190,
+      resting_hr: 51,
+      onboarding_completed: true,
     },
     {
       id: DEMO_PARTNER_ID,
@@ -52,11 +74,21 @@ export function buildDemoDataset(today: Date = new Date()): {
       daily_water_l: 3.0,
       garmin_connected: false,
       garmin_user_id: null,
+      age: 32,
+      weight_kg: 79.0,
+      height_cm: 182,
+      weekly_hours_available: 8.5,
+      start_run_pace_min_km: 5.4,
+      start_bike_max_km: 60,
+      knows_freestyle: true,
+      max_hr: 187,
+      resting_hr: 54,
+      onboarding_completed: true,
     },
   ];
 
   const workouts: Workout[] = [
-    // Daniel's workouts (this week + prior weeks)
+    // Daniel's workouts
     {
       id: 'w-d-1',
       user_id: DEMO_DANIEL_ID,
@@ -66,7 +98,7 @@ export function buildDemoDataset(today: Date = new Date()): {
       distance_km: 52.4,
       duration_min: 102,
       avg_hr: 141,
-      elevation_m: 410,
+      elevation_m: 460,
       rpe: 6,
       notes: 'Held aero bars 60% of ride. Felt strong on climbs.',
       external_source: 'garmin',
@@ -77,13 +109,14 @@ export function buildDemoDataset(today: Date = new Date()): {
       user_id: DEMO_DANIEL_ID,
       workout_date: d(-1),
       sport: 'swim',
-      title: 'Pool Technique + 10x100m Threshold',
+      swim_environment: 'open_water',
+      title: 'Mediterranean Sea Sighting Swim',
       distance_km: 2.1,
       duration_min: 44,
       avg_hr: 136,
       elevation_m: null,
       rpe: 7,
-      notes: 'Bilateral breathing every 3 strokes. Hit 1:56/100m splits.',
+      notes: 'Moderate chop, practiced sighting every 8 strokes.',
       external_source: 'manual',
       external_id: null,
     },
@@ -107,13 +140,13 @@ export function buildDemoDataset(today: Date = new Date()): {
       user_id: DEMO_DANIEL_ID,
       workout_date: d(-3),
       sport: 'bike',
-      title: 'Indoor Sweet-Spot Intervals (3x15m)',
+      title: 'Indoor Sweet-Spot Climbing Intervals',
       distance_km: 41.0,
       duration_min: 75,
       avg_hr: 152,
-      elevation_m: 280,
+      elevation_m: 340,
       rpe: 8,
-      notes: 'Avg 230W on intervals, 60g carbs in bottle.',
+      notes: 'Avg 230W on intervals, 65g carbs in bottle.',
       external_source: 'manual',
       external_id: null,
     },
@@ -122,13 +155,14 @@ export function buildDemoDataset(today: Date = new Date()): {
       user_id: DEMO_DANIEL_ID,
       workout_date: d(-4),
       sport: 'swim',
-      title: 'Continuous Aerobic Swim',
+      swim_environment: 'pool',
+      title: 'Continuous 1.9km Pool Swim',
       distance_km: 1.9,
       duration_min: 39,
       avg_hr: 132,
       elevation_m: null,
       rpe: 5,
-      notes: 'Full 70.3 distance non-stop in 25m pool!',
+      notes: 'Full 70.3 distance non-stop in 25m pool.',
       external_source: 'manual',
       external_id: null,
     },
@@ -143,7 +177,25 @@ export function buildDemoDataset(today: Date = new Date()): {
       avg_hr: 156,
       elevation_m: 50,
       rpe: 7,
+      t2_duration_min: 3.5,
+      brick_run_km: 8.2,
+      brick_run_min: 43,
       notes: 'Straight off a 40km ride, legs loosened after km 2.',
+      external_source: 'manual',
+      external_id: null,
+    },
+    {
+      id: 'w-d-6b',
+      user_id: DEMO_DANIEL_ID,
+      workout_date: d(-6),
+      sport: 'strength',
+      title: 'Triathlon Core, Glutes & Shoulder Stability',
+      distance_km: 0,
+      duration_min: 45,
+      avg_hr: 112,
+      elevation_m: null,
+      rpe: 6,
+      notes: 'Single-leg RDL, Bulgarian splits, plank variations.',
       external_source: 'manual',
       external_id: null,
     },
@@ -152,7 +204,7 @@ export function buildDemoDataset(today: Date = new Date()): {
       user_id: DEMO_DANIEL_ID,
       workout_date: d(-9),
       sport: 'bike',
-      title: 'Weekend Long Ride',
+      title: 'Weekend Long Climb Ride',
       distance_km: 74.0,
       duration_min: 148,
       avg_hr: 143,
@@ -174,6 +226,22 @@ export function buildDemoDataset(today: Date = new Date()): {
       elevation_m: 140,
       rpe: 7,
       notes: 'Solid pacing, zero knee discomfort.',
+      external_source: 'manual',
+      external_id: null,
+    },
+    {
+      id: 'w-d-9',
+      user_id: DEMO_DANIEL_ID,
+      workout_date: d(-15),
+      sport: 'swim',
+      swim_environment: 'open_water',
+      title: 'Open Water Buoy Loops',
+      distance_km: 1.6,
+      duration_min: 34,
+      avg_hr: 135,
+      elevation_m: null,
+      rpe: 6,
+      notes: 'Wetsuit test, great shoulder mobility.',
       external_source: 'manual',
       external_id: null,
     },
@@ -214,6 +282,7 @@ export function buildDemoDataset(today: Date = new Date()): {
       user_id: DEMO_PARTNER_ID,
       workout_date: d(-2),
       sport: 'swim',
+      swim_environment: 'pool',
       title: 'Pull Buoy & Endurance Sets',
       distance_km: 1.8,
       duration_min: 38,
@@ -254,10 +323,27 @@ export function buildDemoDataset(today: Date = new Date()): {
       external_source: 'manual',
       external_id: null,
     },
+    {
+      id: 'w-p-6',
+      user_id: DEMO_PARTNER_ID,
+      workout_date: d(-10),
+      sport: 'brick',
+      title: 'Short Brick + Fast T2',
+      distance_km: 6.0,
+      duration_min: 32,
+      avg_hr: 155,
+      elevation_m: 35,
+      rpe: 7,
+      t2_duration_min: 2.8,
+      brick_run_km: 6.0,
+      brick_run_min: 32,
+      notes: 'Quick shoe swap with elastic laces.',
+      external_source: 'manual',
+      external_id: null,
+    },
   ];
 
   const meals: Meal[] = [
-    // Daniel today & recent days
     {
       id: 'm-d-1',
       user_id: DEMO_DANIEL_ID,
@@ -337,34 +423,6 @@ export function buildDemoDataset(today: Date = new Date()): {
       quality_score: 4,
     },
     {
-      id: 'm-d-7',
-      user_id: DEMO_DANIEL_ID,
-      meal_date: d(-2),
-      meal_type: 'lunch',
-      description: 'Turkey wrap, hummus, fruit & recovery shake',
-      calories: 1450,
-      protein_g: 98,
-      carbs_g: 185,
-      fat_g: 34,
-      water_l: 2.6,
-      quality_score: 4,
-    },
-    {
-      id: 'm-d-8',
-      user_id: DEMO_DANIEL_ID,
-      meal_date: d(-2),
-      meal_type: 'dinner',
-      description: 'Baked sea bass, potatoes & Mediterranean salad',
-      calories: 980,
-      protein_g: 52,
-      carbs_g: 98,
-      fat_g: 32,
-      water_l: 0.8,
-      quality_score: 5,
-    },
-
-    // Partner today & yesterday
-    {
       id: 'm-p-1',
       user_id: DEMO_PARTNER_ID,
       meal_date: d(0),
@@ -390,26 +448,13 @@ export function buildDemoDataset(today: Date = new Date()): {
       water_l: 1.2,
       quality_score: 4,
     },
-    {
-      id: 'm-p-3',
-      user_id: DEMO_PARTNER_ID,
-      meal_date: d(-1),
-      meal_type: 'lunch',
-      description: 'Tuna pasta salad & recovery shake',
-      calories: 1380,
-      protein_g: 95,
-      carbs_g: 170,
-      fat_g: 30,
-      water_l: 2.4,
-      quality_score: 4,
-    },
   ];
 
   const todos: Todo[] = [
     {
       id: 't-1',
       user_id: DEMO_DANIEL_ID,
-      title: 'Register for Ironman 70.3 Greece (Oct 2027) when slots open',
+      title: 'Register for Ironman 70.3 Greece (Oct 31, 2027) when slots open',
       category: 'race_logistics',
       due_date: '2027-02-01',
       is_shared: true,
@@ -486,23 +531,15 @@ export function buildDemoDataset(today: Date = new Date()): {
       completed: false,
       completed_at: null,
     },
-    {
-      id: 't-9',
-      user_id: DEMO_PARTNER_ID,
-      title: 'Service drivetrain & install fresh Continental GP5000 tires',
-      category: 'gear',
-      due_date: '2027-03-20',
-      is_shared: false,
-      completed: true,
-      completed_at: d(-3),
-    },
   ];
 
   const supplements: SupplementLog[] = [];
-  const danielMg = [true, true, true, false, true, true, true, true, true, false, true, true, true, true];
-  const danielCr = [true, true, false, true, true, true, false, true, true, true, true, false, true, true];
+  const danielMg = [false, true, true, false, true, true, true, true, true, false, true, true, true, true];
+  const danielCr = [false, true, false, true, true, true, false, true, true, true, true, false, true, true];
+  const danielDiet = [true, true, true, false, true, true, true, true, true, true, false, true, true, true];
   const partnerMg = [false, true, true, true, false, true, true, false, true, true, true, false, false, true];
   const partnerCr = [true, false, true, true, true, false, true, true, false, true, true, true, false, true];
+  const partnerDiet = [true, true, false, true, true, true, false, true, true, true, true, false, true, true];
   for (let i = 0; i < 14; i++) {
     supplements.push({
       id: `s-d-${i}`,
@@ -510,6 +547,7 @@ export function buildDemoDataset(today: Date = new Date()): {
       log_date: d(-i),
       magnesium: danielMg[i],
       creatine: danielCr[i],
+      diet_adherent: danielDiet[i],
     });
     supplements.push({
       id: `s-p-${i}`,
@@ -517,11 +555,120 @@ export function buildDemoDataset(today: Date = new Date()): {
       log_date: d(-i),
       magnesium: partnerMg[i],
       creatine: partnerCr[i],
+      diet_adherent: partnerDiet[i],
     });
   }
-  // Leave today unchecked so the daily check-in can be tried
-  supplements.find((s) => s.user_id === DEMO_DANIEL_ID && s.log_date === t0)!.creatine = false;
-  supplements.find((s) => s.user_id === DEMO_DANIEL_ID && s.log_date === t0)!.magnesium = false;
 
-  return { profiles, workouts, meals, todos, supplements };
+  // 14 days of morning recovery logs
+  const recovery: RecoveryLog[] = [];
+  const dHr = [52, 51, 50, 51, 52, 51, 50, 51, 52, 51, 50, 51, 51, 52];
+  const dWt = [76.4, 76.5, 76.5, 76.6, 76.5, 76.7, 76.6, 76.8, 76.8, 76.9, 76.8, 77.0, 76.9, 77.0];
+  const dSleep = [7.6, 7.8, 7.2, 6.9, 8.1, 7.5, 7.9, 7.4, 7.3, 7.8, 8.0, 7.1, 7.5, 7.7];
+  // Partner shows a +6 bpm resting HR spike today so the alert is immediately verifiable in Partner view
+  const pHr = [60, 54, 53, 54, 55, 54, 53, 54, 55, 54, 53, 54, 54, 55];
+  const pWt = [78.8, 78.9, 79.0, 79.0, 79.1, 79.0, 79.2, 79.2, 79.3, 79.2, 79.4, 79.3, 79.4, 79.5];
+  for (let i = 0; i < 14; i++) {
+    recovery.push({
+      id: `r-d-${i}`,
+      user_id: DEMO_DANIEL_ID,
+      log_date: d(-i),
+      sleep_hours: dSleep[i],
+      energy_score: i === 3 ? 3 : 4,
+      soreness_score: i === 0 ? 4 : i % 3 === 0 ? 3 : 4,
+      resting_hr: dHr[i],
+      weight_kg: dWt[i],
+      notes: i === 0 ? 'Legs felt fresh after coastal ride' : null,
+    });
+    recovery.push({
+      id: `r-p-${i}`,
+      user_id: DEMO_PARTNER_ID,
+      log_date: d(-i),
+      sleep_hours: i === 0 ? 6.1 : 7.4,
+      energy_score: i === 0 ? 2 : 4,
+      soreness_score: i === 0 ? 2 : 4,
+      resting_hr: pHr[i],
+      weight_kg: pWt[i],
+      notes: i === 0 ? 'Felt a bit run down after tempo 10K' : null,
+    });
+  }
+
+  // Gut training logs (>90 min sessions)
+  const gutLogs: GutLog[] = [
+    {
+      id: 'g-d-1',
+      user_id: DEMO_DANIEL_ID,
+      log_date: d(0),
+      workout_title: 'Zone 2 Coastal Endurance Ride',
+      duration_min: 102,
+      carbs_per_hour_g: 75,
+      fuel_products: 'Maurten Gel 100 + Precision 1000mg Electrolyte',
+      gut_score: 5,
+      notes: 'Zero GI issues, energy stayed completely steady.',
+    },
+    {
+      id: 'g-d-2',
+      user_id: DEMO_DANIEL_ID,
+      log_date: d(-9),
+      workout_title: 'Weekend Long Climb Ride',
+      duration_min: 148,
+      carbs_per_hour_g: 80,
+      fuel_products: 'SiS Beta Fuel Gel + Isotonic Mix',
+      gut_score: 4,
+      notes: 'Slight sweetness fatigue in hour 2, tolerated well overall.',
+    },
+    {
+      id: 'g-d-3',
+      user_id: DEMO_DANIEL_ID,
+      log_date: d(-18),
+      workout_title: 'Long Aerobic Ride + Brick',
+      duration_min: 130,
+      carbs_per_hour_g: 65,
+      fuel_products: 'GU Espresso Gel + Plain Water',
+      gut_score: 2,
+      notes: 'Mild cramping on the brick run — switch to hydrogel or isotonic.',
+    },
+    {
+      id: 'g-p-1',
+      user_id: DEMO_PARTNER_ID,
+      log_date: d(-1),
+      workout_title: 'Rolling Hills Endurance',
+      duration_min: 122,
+      carbs_per_hour_g: 70,
+      fuel_products: 'Maurten Drink Mix 160 + Banana',
+      gut_score: 5,
+      notes: 'Super easy on the stomach on climbs.',
+    },
+  ];
+
+  // Monthly control benchmarks (3 months of progression for Daniel & Partner)
+  const benchmarks: BenchmarkLog[] = [
+    // Daniel 400m swim
+    { id: 'b-d-s1', user_id: DEMO_DANIEL_ID, test_date: d(-65), benchmark_type: 'swim_400m', duration_sec: 518, notes: 'Baseline 8:38' },
+    { id: 'b-d-s2', user_id: DEMO_DANIEL_ID, test_date: d(-35), benchmark_type: 'swim_400m', duration_sec: 492, notes: 'Better catch & turns' },
+    { id: 'b-d-s3', user_id: DEMO_DANIEL_ID, test_date: d(-5), benchmark_type: 'swim_400m', duration_sec: 468, notes: 'Sub-7:50 PB!' },
+    // Partner 400m swim
+    { id: 'b-p-s1', user_id: DEMO_PARTNER_ID, test_date: d(-65), benchmark_type: 'swim_400m', duration_sec: 535, notes: 'Baseline' },
+    { id: 'b-p-s2', user_id: DEMO_PARTNER_ID, test_date: d(-35), benchmark_type: 'swim_400m', duration_sec: 510, notes: 'Steady pacing' },
+    { id: 'b-p-s3', user_id: DEMO_PARTNER_ID, test_date: d(-5), benchmark_type: 'swim_400m', duration_sec: 486, notes: 'Strong finish' },
+
+    // Daniel 5K run
+    { id: 'b-d-r1', user_id: DEMO_DANIEL_ID, test_date: d(-62), benchmark_type: 'run_5k', duration_sec: 1510, notes: '25:10 baseline' },
+    { id: 'b-d-r2', user_id: DEMO_DANIEL_ID, test_date: d(-32), benchmark_type: 'run_5k', duration_sec: 1445, notes: '24:05' },
+    { id: 'b-d-r3', user_id: DEMO_DANIEL_ID, test_date: d(-4), benchmark_type: 'run_5k', duration_sec: 1388, notes: '23:08 PB!' },
+    // Partner 5K run
+    { id: 'b-p-r1', user_id: DEMO_PARTNER_ID, test_date: d(-62), benchmark_type: 'run_5k', duration_sec: 1495, notes: '24:55 baseline' },
+    { id: 'b-p-r2', user_id: DEMO_PARTNER_ID, test_date: d(-32), benchmark_type: 'run_5k', duration_sec: 1430, notes: '23:50' },
+    { id: 'b-p-r3', user_id: DEMO_PARTNER_ID, test_date: d(-4), benchmark_type: 'run_5k', duration_sec: 1375, notes: '22:55 fast track test' },
+
+    // Daniel 40K bike
+    { id: 'b-d-b1', user_id: DEMO_DANIEL_ID, test_date: d(-60), benchmark_type: 'bike_40k', duration_sec: 4780, notes: '1:19:40 baseline' },
+    { id: 'b-d-b2', user_id: DEMO_DANIEL_ID, test_date: d(-30), benchmark_type: 'bike_40k', duration_sec: 4590, notes: '1:16:30 after bike fit' },
+    { id: 'b-d-b3', user_id: DEMO_DANIEL_ID, test_date: d(-3), benchmark_type: 'bike_40k', duration_sec: 4410, notes: '1:13:30 aero position' },
+    // Partner 40K bike
+    { id: 'b-p-b1', user_id: DEMO_PARTNER_ID, test_date: d(-60), benchmark_type: 'bike_40k', duration_sec: 4920, notes: '1:22:00 baseline' },
+    { id: 'b-p-b2', user_id: DEMO_PARTNER_ID, test_date: d(-30), benchmark_type: 'bike_40k', duration_sec: 4740, notes: '1:19:00' },
+    { id: 'b-p-b3', user_id: DEMO_PARTNER_ID, test_date: d(-3), benchmark_type: 'bike_40k', duration_sec: 4580, notes: '1:16:20' },
+  ];
+
+  return { profiles, workouts, meals, todos, supplements, recovery, gutLogs, benchmarks };
 }

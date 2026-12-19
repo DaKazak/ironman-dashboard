@@ -1,38 +1,69 @@
 import { useState } from 'react';
 import {
-  Plus,
-  Trash2,
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Flame,
   Heart,
   Mountain,
-  Clock,
-  Activity,
-  X,
+  Plus,
+  Trash2,
   Watch,
+  Waves,
+  X,
 } from 'lucide-react';
-import { Profile, SportType, Workout } from '../types';
-import { formatDateISO, formatPaceOrSpeed, SPORT_META } from '../lib/trainingPlan';
+import { BenchmarkLog, BenchmarkType, Profile, SportType, SwimEnvironment, Workout } from '../types';
+import { formatDateISO, formatPaceOrSpeed, getStartOfWeekISO, SPORT_META } from '../lib/trainingPlan';
+import {
+  calculateConsistency,
+  COSTA_NAVARINO_BIKE_ELEVATION_M,
+  formatDurationHM,
+  getSwimEnvironmentSplit,
+  getWeeklySportBreakdown,
+} from '../lib/physiology';
+import { HrZonesCard } from './HrZonesCard';
+import { BenchmarksPanel } from './BenchmarksPanel';
 
 interface WorkoutsTabProps {
   profile: Profile;
+  myProfile: Profile;
+  partnerProfile: Profile | null;
   workouts: Workout[];
+  benchmarks: BenchmarkLog[];
   isOwnView: boolean;
   openModalSignal?: number;
   onAddWorkout: (w: Omit<Workout, 'id' | 'user_id' | 'created_at'>) => Promise<void>;
   onDeleteWorkout: (id: string) => Promise<void>;
+  onAddBenchmark: (b: {
+    test_date: string;
+    benchmark_type: BenchmarkType;
+    duration_sec: number;
+    notes: string | null;
+  }) => Promise<void>;
+  onDeleteBenchmark: (id: string) => Promise<void>;
+  onGoToNutrition?: () => void;
 }
 
 const SPORTS: SportType[] = ['swim', 'bike', 'run', 'brick', 'strength'];
 
 export function WorkoutsTab({
   profile,
+  myProfile,
+  partnerProfile,
   workouts,
+  benchmarks,
   isOwnView,
   openModalSignal,
   onAddWorkout,
   onDeleteWorkout,
+  onAddBenchmark,
+  onDeleteBenchmark,
+  onGoToNutrition,
 }: WorkoutsTabProps) {
   const [filter, setFilter] = useState<SportType | 'all'>('all');
   const [showModal, setShowModal] = useState(false);
+  const [showHrZones, setShowHrZones] = useState(false);
   const [lastSignal, setLastSignal] = useState(openModalSignal || 0);
 
   if (openModalSignal && openModalSignal !== lastSignal) {
@@ -41,6 +72,7 @@ export function WorkoutsTab({
   }
 
   const [sport, setSport] = useState<SportType>('bike');
+  const [swimEnv, setSwimEnv] = useState<SwimEnvironment>('pool');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(formatDateISO(new Date()));
   const [distanceKm, setDistanceKm] = useState('35');
@@ -48,8 +80,25 @@ export function WorkoutsTab({
   const [avgHr, setAvgHr] = useState('');
   const [elevationM, setElevationM] = useState('');
   const [rpe, setRpe] = useState('6');
+  const [t2Min, setT2Min] = useState('3.5');
+  const [brickRunKm, setBrickRunKm] = useState('5');
+  const [brickRunMin, setBrickRunMin] = useState('26');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const weekStartISO = getStartOfWeekISO(new Date());
+  const weekly = getWeeklySportBreakdown(workouts, weekStartISO);
+  const consistency = calculateConsistency(workouts, profile, weekStartISO);
+  const swimSplit = getSwimEnvironmentSplit(workouts);
+  const totalBikeElevM = Math.round(
+    workouts
+      .filter((w) => w.sport === 'bike' || w.sport === 'brick')
+      .reduce((s, w) => s + Number(w.elevation_m || 0), 0),
+  );
+  const elevWeeklyPct = Math.min(
+    100,
+    Math.round((weekly.weeklyBikeElevM / COSTA_NAVARINO_BIKE_ELEVATION_M) * 100),
+  );
 
   const filtered = workouts
     .filter((w) => (filter === 'all' ? true : w.sport === filter))
@@ -71,6 +120,10 @@ export function WorkoutsTab({
         notes: notes.trim() || null,
         external_source: 'manual',
         external_id: null,
+        swim_environment: sport === 'swim' ? swimEnv : null,
+        t2_duration_min: sport === 'brick' && t2Min ? Number(t2Min) : null,
+        brick_run_km: sport === 'brick' && brickRunKm ? Number(brickRunKm) : null,
+        brick_run_min: sport === 'brick' && brickRunMin ? Number(brickRunMin) : null,
       });
       setTitle('');
       setNotes('');
@@ -84,20 +137,120 @@ export function WorkoutsTab({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">Workouts &amp; Training Log</h2>
+          <h2 className="text-xl font-bold text-white">Workouts &amp; Performance Log</h2>
           <p className="text-xs sm:text-sm text-slate-400">
-            Showing {filtered.length} logged sessions for {profile.display_name}
+            Weekly volume (km + time), consistency, Costa Navarino climb, open water vs pool &amp; bricks for {profile.display_name}
           </p>
         </div>
-        {isOwnView && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
+            onClick={() => setShowHrZones((v) => !v)}
+            className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Add Workout
+            <Heart className="w-4 h-4 text-sky-400" /> HR Zones
+            {showHrZones ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
-        )}
+          {isOwnView && (
+            <button
+              type="button"
+              onClick={() => setShowModal(true)}
+              className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Add Workout
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showHrZones && (
+        <HrZonesCard age={profile.age} maxHr={profile.max_hr} restingHr={profile.resting_hr} compact />
+      )}
+
+      {/* Weekly Volume (km + duration) across Swim, Bike, Run, Strength + Consistency % */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="card-glass rounded-2xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-sky-400">Consistency</div>
+          <div className="text-2xl font-extrabold text-white mt-1 tabular-nums">{consistency.pct}%</div>
+          <div className="text-xs text-slate-400 mt-0.5">
+            {consistency.completed} / {consistency.planned} planned sessions
+          </div>
+          {weekly.avgRpe != null && (
+            <div className="text-[11px] text-slate-300 mt-1">Avg RPE: {weekly.avgRpe}/10</div>
+          )}
+        </div>
+
+        <div className="card-glass rounded-2xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300">Swim (Wk)</div>
+          <div className="text-xl font-extrabold text-white mt-1 tabular-nums">{weekly.swim.km} km</div>
+          <div className="text-xs text-slate-300 mt-0.5">{formatDurationHM(weekly.swim.min)} • {weekly.swim.sessions} sess</div>
+        </div>
+
+        <div className="card-glass rounded-2xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-white">Bike (Wk)</div>
+          <div className="text-xl font-extrabold text-white mt-1 tabular-nums">{weekly.bike.km} km</div>
+          <div className="text-xs text-slate-300 mt-0.5">{formatDurationHM(weekly.bike.min)} • {weekly.bike.sessions} sess</div>
+        </div>
+
+        <div className="card-glass rounded-2xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">Run / Brick (Wk)</div>
+          <div className="text-xl font-extrabold text-white mt-1 tabular-nums">{weekly.run.km} km</div>
+          <div className="text-xs text-slate-300 mt-0.5">{formatDurationHM(weekly.run.min)} • {weekly.run.sessions} sess</div>
+        </div>
+
+        <div className="card-glass rounded-2xl p-4 col-span-2 lg:col-span-1">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-rose-400">Strength / Core</div>
+          <div className="text-xl font-extrabold text-white mt-1 tabular-nums">{formatDurationHM(weekly.strength.min)}</div>
+          <div className="text-xs text-slate-300 mt-0.5">{weekly.strength.sessions} session{weekly.strength.sessions === 1 ? '' : 's'} this wk</div>
+        </div>
+      </div>
+
+      {/* Costa Navarino Bike Elevation + Open Water vs Pool Split */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="card-glass rounded-2xl p-4 sm:p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-bold text-white">
+              <Mountain className="w-4 h-4 text-sky-400" /> Bike Elevation vs Costa Navarino (~{COSTA_NAVARINO_BIKE_ELEVATION_M} m)
+            </div>
+            <span className="text-xs font-extrabold text-sky-300 tabular-nums">{elevWeeklyPct}% of race climb</span>
+          </div>
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="text-slate-300">
+              This week: <strong className="text-white text-base tabular-nums">{weekly.weeklyBikeElevM} m</strong>
+            </span>
+            <span className="text-slate-400">
+              Total climbed: <strong className="text-white tabular-nums">{totalBikeElevM} m</strong>
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-full rounded-full bg-sky-500 transition-all duration-500" style={{ width: `${elevWeeklyPct}%` }} />
+          </div>
+        </div>
+
+        <div className="card-glass rounded-2xl p-4 sm:p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-bold text-white">
+              <Waves className="w-4 h-4 text-sky-400" /> Open Water (Sea) vs Pool Swim
+            </div>
+            <span className="text-xs text-slate-400">Total: {swimSplit.totalKm} km</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-xl bg-sky-500/12 border border-sky-400/30 p-2.5">
+              <div className="text-sky-300 font-semibold">Open Water (Sea)</div>
+              <div className="text-base font-extrabold text-white tabular-nums mt-0.5">
+                {swimSplit.openWater.km} km <span className="text-xs font-normal text-slate-300">• {swimSplit.openWater.hours}h</span>
+              </div>
+              <div className="text-[11px] text-slate-400">{swimSplit.openWater.sessions} sessions</div>
+            </div>
+            <div className="rounded-xl bg-slate-900 border border-slate-800 p-2.5">
+              <div className="text-slate-300 font-semibold">Pool</div>
+              <div className="text-base font-extrabold text-white tabular-nums mt-0.5">
+                {swimSplit.pool.km} km <span className="text-xs font-normal text-slate-300">• {swimSplit.pool.hours}h</span>
+              </div>
+              <div className="text-[11px] text-slate-400">{swimSplit.pool.sessions} sessions</div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Sport Filter Chips */}
@@ -155,6 +308,11 @@ export function WorkoutsTab({
                     >
                       {meta.label}
                     </span>
+                    {w.sport === 'swim' && w.swim_environment && (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 text-[10px] font-semibold">
+                        {w.swim_environment === 'open_water' ? 'Open Water (Sea)' : 'Pool'}
+                      </span>
+                    )}
                     <span className="text-xs text-slate-400 font-medium">{w.workout_date}</span>
                     {w.external_source === 'garmin' && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] font-semibold">
@@ -165,6 +323,20 @@ export function WorkoutsTab({
                       <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-semibold">
                         RPE {w.rpe}/10
                       </span>
+                    )}
+                    {w.sport === 'brick' && w.t2_duration_min != null && (
+                      <span className="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-semibold">
+                        T2: {w.t2_duration_min}m{w.brick_run_km ? ` • Run ${w.brick_run_km}km` : ''}
+                      </span>
+                    )}
+                    {Number(w.duration_min) >= 90 && onGoToNutrition && isOwnView && (
+                      <button
+                        type="button"
+                        onClick={onGoToNutrition}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 hover:bg-sky-500/25 text-[10px] font-semibold cursor-pointer"
+                      >
+                        <Flame className="w-3 h-3" /> &gt;90m: Log Gut Fuel
+                      </button>
                     )}
                   </div>
                   <div className="text-base font-bold text-white">
@@ -232,6 +404,16 @@ export function WorkoutsTab({
         </div>
       )}
 
+      {/* Monthly Control Benchmarks */}
+      <BenchmarksPanel
+        myProfile={myProfile}
+        partnerProfile={partnerProfile}
+        benchmarks={benchmarks}
+        canAdd={isOwnView}
+        onAddBenchmark={onAddBenchmark}
+        onDeleteBenchmark={onDeleteBenchmark}
+      />
+
       {/* Add Workout Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -264,6 +446,33 @@ export function WorkoutsTab({
                   </button>
                 ))}
               </div>
+
+              {sport === 'swim' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSwimEnv('pool')}
+                    className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                      swimEnv === 'pool'
+                        ? 'bg-white border-white text-slate-950'
+                        : 'bg-slate-900 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    Pool Swim
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSwimEnv('open_water')}
+                    className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                      swimEnv === 'open_water'
+                        ? 'bg-sky-500 border-sky-400 text-white'
+                        : 'bg-slate-900 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    Open Water (Sea)
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -336,6 +545,43 @@ export function WorkoutsTab({
                   />
                 </div>
               </div>
+
+              {sport === 'brick' && (
+                <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3 grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-sky-300 mb-1">T2 Time (min)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      value={t2Min}
+                      onChange={(e) => setT2Min(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1">Brick Run (km)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={brickRunKm}
+                      onChange={(e) => setBrickRunKm(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1">Brick Run (min)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={brickRunMin}
+                      onChange={(e) => setBrickRunMin(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <div className="flex justify-between text-xs text-slate-400 mb-1">
