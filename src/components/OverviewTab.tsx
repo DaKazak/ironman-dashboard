@@ -21,6 +21,7 @@ import {
   TrendingUp,
   Award,
 } from 'lucide-react';
+import { displayAvatarColor } from '../lib/avatarColor';
 import { Meal, Profile, Todo, ViewMode, Workout } from '../types';
 import {
   calculateDailyScore,
@@ -58,7 +59,7 @@ function ScoreGauge({
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (score / 100) * circumference;
-  const strokeColor = score >= 80 ? '#10b981' : score >= 55 ? '#38bdf8' : '#f59e0b';
+  const strokeColor = score >= 80 ? '#EF233C' : score >= 55 ? '#FFFFFF' : '#A1A1AA';
 
   return (
     <div className="card-glass rounded-3xl p-5 flex flex-col justify-between">
@@ -76,7 +77,7 @@ function ScoreGauge({
               cy="48"
               r={radius}
               fill="none"
-              stroke="rgba(148,163,184,0.14)"
+              stroke="rgba(212, 212, 216,0.14)"
               strokeWidth="8"
             />
             <circle
@@ -258,7 +259,7 @@ export function OverviewTab({
                 <div className="flex items-center gap-3">
                   <div
                     className="w-11 h-11 rounded-2xl flex items-center justify-center text-slate-950 font-extrabold text-lg"
-                    style={{ backgroundColor: prof.avatar_color }}
+                    style={{ backgroundColor: displayAvatarColor(prof.avatar_color) }}
                   >
                     {prof.display_name.charAt(0).toUpperCase()}
                   </div>
@@ -320,19 +321,19 @@ export function OverviewTab({
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={h2hVolumeData} barGap={8}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                <XAxis dataKey="sport" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(212, 212, 216,0.1)" />
+                <XAxis dataKey="sport" stroke="#A1A1AA" fontSize={12} />
+                <YAxis stroke="#A1A1AA" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0b1629',
-                    borderColor: 'rgba(148,163,184,0.2)',
+                    backgroundColor: '#111114',
+                    borderColor: 'rgba(212, 212, 216,0.2)',
                     borderRadius: '12px',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey={myProfile.display_name} fill={myProfile.avatar_color} radius={[6, 6, 0, 0]} />
-                <Bar dataKey={partnerProfile.display_name} fill={partnerProfile.avatar_color} radius={[6, 6, 0, 0]} />
+                <Bar dataKey={myProfile.display_name} fill={displayAvatarColor(myProfile.avatar_color)} radius={[6, 6, 0, 0]} />
+                <Bar dataKey={partnerProfile.display_name} fill={displayAvatarColor(partnerProfile.avatar_color, true)} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -382,7 +383,7 @@ export function OverviewTab({
             <button
               type="button"
               onClick={onQuickAddWorkout}
-              className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Log Workout
             </button>
@@ -470,7 +471,7 @@ export function OverviewTab({
               type="button"
               onClick={() => setChartRange('7d')}
               className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                chartRange === '7d' ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                chartRange === '7d' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               7 Days
@@ -479,7 +480,7 @@ export function OverviewTab({
               type="button"
               onClick={() => setChartRange('4w')}
               className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                chartRange === '4w' ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                chartRange === '4w' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               4 Weeks
@@ -492,17 +493,17 @@ export function OverviewTab({
             <AreaChart data={chartRange === '7d' ? chart7d : chart4w}>
               <defs>
                 <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="#EF233C" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#EF233C" stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-              <XAxis dataKey="label" stroke="#94a3b8" fontSize={12} />
-              <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={12} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(212, 212, 216,0.1)" />
+              <XAxis dataKey="label" stroke="#A1A1AA" fontSize={12} />
+              <YAxis domain={[0, 100]} stroke="#A1A1AA" fontSize={12} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0b1629',
-                  borderColor: 'rgba(148,163,184,0.2)',
+                  backgroundColor: '#111114',
+                  borderColor: 'rgba(212, 212, 216,0.2)',
                   borderRadius: '12px',
                   fontSize: '12px',
                 }}
@@ -511,7 +512,7 @@ export function OverviewTab({
                 type="monotone"
                 dataKey="score"
                 name="Score"
-                stroke="#38bdf8"
+                stroke="#EF233C"
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#scoreGrad)"

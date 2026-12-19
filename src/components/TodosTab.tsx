@@ -91,7 +91,7 @@ export function TodosTab({
               type="button"
               onClick={() => setScopeFilter(s)}
               className={`px-3 py-1 rounded-lg capitalize font-semibold transition cursor-pointer ${
-                scopeFilter === s ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                scopeFilter === s ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               {s}
@@ -153,7 +153,7 @@ export function TodosTab({
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer"
+          className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm inline-flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Add
         </button>

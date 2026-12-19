@@ -4,7 +4,6 @@ import {
   Activity,
   Award,
   CheckSquare,
-  Flame,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -15,6 +14,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { IronmanBadge } from './components/IronmanBadge';
 import { buildDemoDataset, DEMO_DANIEL_ID } from './lib/demoData';
 import { Meal, Profile, TabId, Todo, TodoCategory, ViewMode, Workout } from './types';
 import { AuthScreen } from './components/AuthScreen';
@@ -274,12 +274,10 @@ export default function App() {
       )}
 
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 backdrop-blur-md bg-[#060d1a]/85 border-b border-slate-800/80">
+      <header className="sticky top-0 z-30 backdrop-blur-md bg-[#08080A]/85 border-b border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-500 flex items-center justify-center text-slate-950 font-black shadow-sm">
-              <Flame className="w-5 h-5" />
-            </div>
+            <IronmanBadge className="w-10 h-10 drop-shadow-[0_0_10px_rgba(225,29,46,0.45)]" />
             <div>
               <div className="text-sm sm:text-base font-extrabold tracking-tight text-white leading-none">
                 70.3 Greece
@@ -294,7 +292,7 @@ export default function App() {
               type="button"
               onClick={() => setViewMode('mine')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                viewMode === 'mine' ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                viewMode === 'mine' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               <User className="w-3.5 h-3.5" />
@@ -465,7 +463,7 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071122]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-6">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B0B0D]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 grid grid-cols-6">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;

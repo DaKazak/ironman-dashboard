@@ -17,7 +17,7 @@ export function buildDemoDataset(today: Date = new Date()): {
     {
       id: DEMO_DANIEL_ID,
       display_name: 'Daniel',
-      avatar_color: '#38bdf8',
+      avatar_color: '#EF233C',
       race_date: '2027-10-17',
       target_finish_time: '05:25:00',
       weekly_swim_km: 4.5,
@@ -36,7 +36,7 @@ export function buildDemoDataset(today: Date = new Date()): {
     {
       id: DEMO_PARTNER_ID,
       display_name: 'Alex (Partner)',
-      avatar_color: '#f59e0b',
+      avatar_color: '#E4E4E7',
       race_date: '2027-10-17',
       target_finish_time: '05:40:00',
       weekly_swim_km: 4,

@@ -93,7 +93,7 @@ export function WorkoutsTab({
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Add Workout
           </button>
@@ -374,7 +374,7 @@ export function WorkoutsTab({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm disabled:opacity-60 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Saving...' : 'Save Workout'}
                 </button>

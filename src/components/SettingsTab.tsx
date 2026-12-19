@@ -10,7 +10,7 @@ interface SettingsTabProps {
   onImportGarminWorkout: (w: Omit<Workout, 'id' | 'user_id' | 'created_at'>) => Promise<void>;
 }
 
-const AVATAR_COLORS = ['#38bdf8', '#f59e0b', '#10b981', '#a78bfa', '#fb7185', '#22d3ee'];
+const AVATAR_COLORS = ['#EF233C', '#E4E4E7', '#A1A1AA', '#B91C2B', '#F87171', '#FF4D5A'];
 
 const SAMPLE_GARMIN_JSON = JSON.stringify(
   {
@@ -333,7 +333,7 @@ export function SettingsTab({
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm inline-flex items-center gap-1.5 transition cursor-pointer"
           >
             <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Settings'}
           </button>

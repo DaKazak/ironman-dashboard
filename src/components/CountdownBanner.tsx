@@ -124,7 +124,7 @@ export function CountdownBanner({
               <div className="font-semibold flex items-center justify-between">
                 <span>{p.name}</span>
                 {active && (
-                  <span className="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+                  <span className="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#EF233C]" />
                 )}
               </div>
               <div className="text-[11px] opacity-80 mt-0.5">{p.periodLabel}</div>

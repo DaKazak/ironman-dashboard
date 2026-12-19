@@ -20,7 +20,7 @@ export const TRAINING_PHASES: TrainingPhase[] = [
     swimSessions: 2,
     bikeSessions: 3,
     runSessions: 3,
-    color: '#38bdf8',
+    color: '#EF233C',
   },
   {
     id: 'build',
@@ -34,7 +34,7 @@ export const TRAINING_PHASES: TrainingPhase[] = [
     swimSessions: 3,
     bikeSessions: 3,
     runSessions: 3,
-    color: '#f59e0b',
+    color: '#E4E4E7',
   },
   {
     id: 'peak',
@@ -48,7 +48,7 @@ export const TRAINING_PHASES: TrainingPhase[] = [
     swimSessions: 3,
     bikeSessions: 4,
     runSessions: 4,
-    color: '#10b981',
+    color: '#A1A1AA',
   },
   {
     id: 'taper',
@@ -62,7 +62,7 @@ export const TRAINING_PHASES: TrainingPhase[] = [
     swimSessions: 2,
     bikeSessions: 2,
     runSessions: 2,
-    color: '#eab308',
+    color: '#D4D4D8',
   },
 ];
 
@@ -126,35 +126,35 @@ export const SPORT_META: Record<
 > = {
   swim: {
     label: 'Swim',
-    color: '#38bdf8',
+    color: '#EF233C',
     bg: 'bg-sky-500/15',
     border: 'border-sky-500/30',
     text: 'text-sky-400',
   },
   bike: {
     label: 'Bike',
-    color: '#f59e0b',
+    color: '#E4E4E7',
     bg: 'bg-amber-500/15',
     border: 'border-amber-500/30',
     text: 'text-amber-400',
   },
   run: {
     label: 'Run',
-    color: '#10b981',
+    color: '#A1A1AA',
     bg: 'bg-emerald-500/15',
     border: 'border-emerald-500/30',
     text: 'text-emerald-400',
   },
   brick: {
     label: 'Brick',
-    color: '#a78bfa',
+    color: '#B91C2B',
     bg: 'bg-violet-500/15',
     border: 'border-violet-500/30',
     text: 'text-violet-400',
   },
   strength: {
     label: 'Strength',
-    color: '#fb7185',
+    color: '#F87171',
     bg: 'bg-rose-500/15',
     border: 'border-rose-500/30',
     text: 'text-rose-400',

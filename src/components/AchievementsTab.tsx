@@ -79,7 +79,7 @@ export function AchievementsTab({ profile, workouts, meals, todos }: Achievement
             key={b.id}
             className={`rounded-3xl p-5 border transition ${
               b.unlocked
-                ? 'bg-gradient-to-br from-yellow-500/12 via-amber-500/8 to-slate-900/90 border-yellow-500/35 shadow-[0_0_24px_rgba(234,179,8,0.08)]'
+                ? 'bg-gradient-to-br from-yellow-500/12 via-amber-500/8 to-slate-900/90 border-yellow-500/35 shadow-[0_0_24px_rgba(225,29,46,0.18)]'
                 : 'card-glass opacity-80'
             }`}
           >

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Flame, Waves, Bike, Footprints, Play, ShieldCheck, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { IronmanBadge } from './IronmanBadge';
 
 interface AuthScreenProps {
   onEnterDemo: () => void;
@@ -57,6 +58,7 @@ export function AuthScreen({ onEnterDemo }: AuthScreenProps) {
           <div className="absolute -bottom-20 -left-20 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
 
           <div>
+            <div className="mb-5"><IronmanBadge className="w-16 h-16 drop-shadow-[0_0_18px_rgba(225,29,46,0.5)]" /></div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/25 text-sky-300 text-xs font-semibold tracking-wide uppercase mb-5">
               <Flame className="w-3.5 h-3.5 text-amber-400" />
               Road to Greece • Oct 2027
@@ -113,7 +115,7 @@ export function AuthScreen({ onEnterDemo }: AuthScreenProps) {
               }}
               className={`flex-1 py-2 text-sm font-semibold rounded-xl transition cursor-pointer ${
                 mode === 'signin'
-                  ? 'bg-sky-500 text-slate-950 shadow-sm'
+                  ? 'bg-sky-500 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -127,7 +129,7 @@ export function AuthScreen({ onEnterDemo }: AuthScreenProps) {
               }}
               className={`flex-1 py-2 text-sm font-semibold rounded-xl transition cursor-pointer ${
                 mode === 'signup'
-                  ? 'bg-sky-500 text-slate-950 shadow-sm'
+                  ? 'bg-sky-500 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -195,7 +197,7 @@ export function AuthScreen({ onEnterDemo }: AuthScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-white font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === 'signin' ? 'Sign In to Dashboard' : 'Create Athlete Account'}
